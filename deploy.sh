@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 set -e  # stop on first error
 
+# Use PHP 8.4 explicitly — the server's bare `php` can default to an older version
+PHP_BIN=/usr/bin/php8.4
+
 # NOTE: update this path if you change the server's Node version via nvm
 export PATH="$HOME/.nvm/versions/node/v22.23.2/bin:$PATH"
 
 echo "==> composer install"
-composer install --no-dev --optimize-autoloader
+$PHP_BIN "$(command -v composer)" install --no-dev --optimize-autoloader
 
 # remove recurring skeleton leftovers so the build can't trip on them
 rm -f vite.config.js resources/js/bootstrap.js config/sanctum.php
@@ -25,10 +28,10 @@ echo "==> npm run build"
 npm run build
 
 echo "==> migrate + cache"
-php artisan migrate --force
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-php artisan optimize:clear
+$PHP_BIN artisan migrate --force
+$PHP_BIN artisan config:cache
+$PHP_BIN artisan route:cache
+$PHP_BIN artisan view:cache
+$PHP_BIN artisan optimize:clear
 
 echo "==> DONE"
