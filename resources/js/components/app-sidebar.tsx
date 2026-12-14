@@ -5,6 +5,7 @@ import {
     Calendar,
     FolderGit2,
     LayoutGrid,
+    Shield,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
@@ -30,6 +31,11 @@ const mainNavItems: NavItem[] = [
         title: 'Dashboard',
         href: dashboard(),
         icon: LayoutGrid,
+    },
+    {
+        title: 'Teams',
+        href: '/teams',
+        icon: Shield,
     },
     {
         title: 'Players',

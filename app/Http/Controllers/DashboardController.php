@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Fixture;
 use App\Models\Season;
+use App\Models\Team;
 use App\Services\ScoringService;
 use App\Services\StatsService;
 use Inertia\Inertia;
@@ -17,7 +18,10 @@ class DashboardController extends Controller
      */
     public function index(StatsService $statsService, ScoringService $scoringService): Response
     {
-        $season = Season::query()->latest()->first();
+        $primaryTeam = Team::primary();
+        $season = ($primaryTeam !== null
+            ? Season::query()->where('team_id', $primaryTeam->id)->latest()->first()
+            : null) ?? Season::query()->latest()->first();
 
         if ($season === null) {
             return Inertia::render('dashboard', [

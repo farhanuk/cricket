@@ -33,6 +33,29 @@ class Player extends Model
         return $this->belongsTo(Team::class);
     }
 
+    public function hasMatchHistory(): bool
+    {
+        if (Delivery::query()
+            ->where(function ($query) {
+                $query->where('striker_id', $this->id)
+                    ->orWhere('bowler_id', $this->id);
+            })
+            ->exists()) {
+            return true;
+        }
+
+        if (Selection::query()->where('player_id', $this->id)->exists()) {
+            return true;
+        }
+
+        return Pair::query()
+            ->where(function ($query) {
+                $query->where('player_a_id', $this->id)
+                    ->orWhere('player_b_id', $this->id);
+            })
+            ->exists();
+    }
+
     /**
      * @return array<string, string>
      */

@@ -6,6 +6,7 @@ use App\Http\Requests\StoreFixtureRequest;
 use App\Models\Fixture;
 use App\Models\Player;
 use App\Models\Season;
+use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -39,9 +40,14 @@ class FixtureController extends Controller
      */
     public function store(StoreFixtureRequest $request): RedirectResponse
     {
+        $primaryTeam = Team::primary();
+        $season = ($primaryTeam !== null
+            ? Season::query()->where('team_id', $primaryTeam->id)->latest()->first()
+            : null) ?? Season::query()->latest()->firstOrFail();
+
         Fixture::create([
             ...$request->validated(),
-            'season_id' => Season::latest()->first()->id,
+            'season_id' => $season->id,
             'status' => 'scheduled',
         ]);
 
@@ -55,9 +61,18 @@ class FixtureController extends Controller
      */
     public function selection(Fixture $fixture): Response
     {
+        $fixture->loadMissing('season');
+        $teamId = $fixture->season?->team_id ?? Team::primary()?->id;
+
+        $playersQuery = Player::query()->orderBy('squad_number');
+
+        if ($teamId !== null) {
+            $playersQuery->where('team_id', $teamId);
+        }
+
         return Inertia::render('fixtures/selection', [
             'fixture' => $fixture->only('id', 'opponent', 'venue', 'overs'),
-            'players' => Player::orderBy('squad_number')->get(['id', 'name', 'squad_number']),
+            'players' => $playersQuery->get(['id', 'name', 'squad_number']),
             'selectedIds' => $fixture->selections()->pluck('player_id'),
         ]);
     }

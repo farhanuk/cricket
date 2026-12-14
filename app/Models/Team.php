@@ -13,16 +13,37 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $name
+ * @property string|null $short_name
+ * @property bool $is_primary
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Player> $players
  * @property-read Collection<int, Season> $seasons
+ * @property-read Collection<int, User> $users
  */
-#[Fillable(['name'])]
+#[Fillable(['name', 'short_name', 'is_primary'])]
 class Team extends Model
 {
     /** @use HasFactory<TeamFactory> */
     use HasFactory;
+
+    /**
+     * Resolve the primary team, falling back to the first team if none is marked primary.
+     */
+    public static function primary(): ?self
+    {
+        return static::query()->where('is_primary', true)->first()
+            ?? static::query()->orderBy('id')->first();
+    }
+
+    /**
+     * Resolve the primary team or fail.
+     */
+    public static function primaryOrFail(): self
+    {
+        return static::query()->where('is_primary', true)->first()
+            ?? static::query()->orderBy('id')->firstOrFail();
+    }
 
     /**
      * @return HasMany<Player, $this>
@@ -38,5 +59,23 @@ class Team extends Model
     public function seasons(): HasMany
     {
         return $this->hasMany(Season::class);
+    }
+
+    /**
+     * @return HasMany<User, $this>
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'is_primary' => 'bool',
+        ];
     }
 }

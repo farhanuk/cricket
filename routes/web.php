@@ -6,6 +6,8 @@ use App\Http\Controllers\MatchController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\ScoringController;
 use App\Http\Controllers\StatsController;
+use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TeamPlayerController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -18,6 +20,14 @@ Route::get('/', function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('teams', [TeamController::class, 'index'])->name('teams.index');
+    Route::post('teams', [TeamController::class, 'store'])->name('teams.store');
+    Route::put('teams/{team}', [TeamController::class, 'update'])->name('teams.update');
+    Route::delete('teams/{team}', [TeamController::class, 'destroy'])->name('teams.destroy');
+    Route::get('teams/{team}/players', [TeamPlayerController::class, 'index'])->name('teams.players.index');
+    Route::post('teams/{team}/players', [TeamPlayerController::class, 'store'])->name('teams.players.store');
+    Route::put('teams/{team}/players/{player}', [TeamPlayerController::class, 'update'])->name('teams.players.update');
+    Route::delete('teams/{team}/players/{player}', [TeamPlayerController::class, 'destroy'])->name('teams.players.destroy');
     Route::get('players', [PlayerController::class, 'index'])->name('players.index');
     Route::post('players', [PlayerController::class, 'store'])->name('players.store');
     Route::put('players/{player}', [PlayerController::class, 'update'])->name('players.update');

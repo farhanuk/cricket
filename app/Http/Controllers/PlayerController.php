@@ -2,10 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Delivery;
-use App\Models\Pair;
 use App\Models\Player;
-use App\Models\Selection;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,8 +16,12 @@ class PlayerController extends Controller
      */
     public function index(): Response
     {
+        $team = Team::primary();
+
         return Inertia::render('players/index', [
-            'players' => Player::orderBy('name')->get(['id', 'name', 'squad_number', 'active']),
+            'players' => $team !== null
+                ? $team->players()->orderBy('name')->get(['id', 'name', 'squad_number', 'active'])
+                : [],
         ]);
     }
 
@@ -35,7 +36,7 @@ class PlayerController extends Controller
             'active' => ['boolean'],
         ]);
 
-        $team = Team::query()->firstOrFail();
+        $team = Team::primaryOrFail();
 
         Player::create([
             ...$validated,
@@ -74,7 +75,7 @@ class PlayerController extends Controller
      */
     public function destroy(Player $player): RedirectResponse
     {
-        if ($this->hasMatchHistory($player)) {
+        if ($player->hasMatchHistory()) {
             $player->update(['active' => false]);
 
             Inertia::flash('toast', [
@@ -90,28 +91,5 @@ class PlayerController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Player deleted.')]);
 
         return redirect()->back();
-    }
-
-    protected function hasMatchHistory(Player $player): bool
-    {
-        if (Delivery::query()
-            ->where(function ($query) use ($player) {
-                $query->where('striker_id', $player->id)
-                    ->orWhere('bowler_id', $player->id);
-            })
-            ->exists()) {
-            return true;
-        }
-
-        if (Selection::query()->where('player_id', $player->id)->exists()) {
-            return true;
-        }
-
-        return Pair::query()
-            ->where(function ($query) use ($player) {
-                $query->where('player_a_id', $player->id)
-                    ->orWhere('player_b_id', $player->id);
-            })
-            ->exists();
     }
 }
