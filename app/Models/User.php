@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property string $password
+ * @property string $role
  * @property int|null $team_id
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
@@ -27,12 +28,16 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Team|null $team
  */
-#[Fillable(['name', 'email', 'password', 'team_id'])]
+#[Fillable(['name', 'email', 'password', 'role', 'team_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    public const ROLE_SUPER_ADMIN = 'super_admin';
+
+    public const ROLE_SEASON_MANAGER = 'season_manager';
 
     /**
      * @return BelongsTo<Team, $this>
@@ -40,6 +45,16 @@ class User extends Authenticatable
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->role === self::ROLE_SUPER_ADMIN;
+    }
+
+    public function isSeasonManager(): bool
+    {
+        return $this->role === self::ROLE_SEASON_MANAGER;
     }
 
     /**
@@ -52,6 +67,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => 'string',
         ];
     }
 }

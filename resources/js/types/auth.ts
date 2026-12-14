@@ -2,6 +2,7 @@ export type User = {
     id: number;
     name: string;
     email: string;
+    role?: 'super_admin' | 'season_manager';
     team_id?: number | null;
     avatar?: string;
     email_verified_at: string | null;
