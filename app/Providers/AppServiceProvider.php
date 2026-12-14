@@ -48,8 +48,7 @@ class AppServiceProvider extends ServiceProvider
                 return true;
             }
 
-            // season_user pivot lands in Stage 2; deny season_manager until then.
-            return false;
+            return $user->isSeasonManager() && $user->managesSeason($season);
         });
     }
 

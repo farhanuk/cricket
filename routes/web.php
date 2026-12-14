@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FixtureController;
 use App\Http\Controllers\MatchController;
@@ -50,6 +51,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('innings/{innings}/undo', [ScoringController::class, 'undo'])->name('scoring.undo');
     Route::post('innings/{innings}/complete', [ScoringController::class, 'complete'])->name('scoring.complete');
     Route::post('innings/{innings}/reopen', [ScoringController::class, 'reopen'])->name('scoring.reopen');
+
+    Route::middleware('super_admin')->prefix('admin')->group(function () {
+        Route::get('users', [UserController::class, 'index'])->name('admin.users.index');
+        Route::post('users', [UserController::class, 'store'])->name('admin.users.store');
+        Route::put('users/{user}', [UserController::class, 'update'])->name('admin.users.update');
+        Route::post('users/{user}/assign', [UserController::class, 'assign'])->name('admin.users.assign');
+        Route::delete('users/{user}/seasons/{season}', [UserController::class, 'unassign'])->name('admin.users.unassign');
+    });
 });
 
 require __DIR__.'/settings.php';

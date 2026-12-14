@@ -6,8 +6,10 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -27,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team|null $team
+ * @property-read Collection<int, Season> $managedSeasons
  */
 #[Fillable(['name', 'email', 'password', 'role', 'team_id'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -47,6 +50,14 @@ class User extends Authenticatable
         return $this->belongsTo(Team::class);
     }
 
+    /**
+     * @return BelongsToMany<Season, $this>
+     */
+    public function managedSeasons(): BelongsToMany
+    {
+        return $this->belongsToMany(Season::class);
+    }
+
     public function isSuperAdmin(): bool
     {
         return $this->role === self::ROLE_SUPER_ADMIN;
@@ -55,6 +66,11 @@ class User extends Authenticatable
     public function isSeasonManager(): bool
     {
         return $this->role === self::ROLE_SEASON_MANAGER;
+    }
+
+    public function managesSeason(Season $season): bool
+    {
+        return $this->managedSeasons()->whereKey($season->id)->exists();
     }
 
     /**
