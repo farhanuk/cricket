@@ -87,6 +87,7 @@ class FixtureController extends Controller
                 'id' => $fixture->id,
                 'season_id' => $fixture->season_id,
                 'opponent' => $fixture->opponent,
+                'is_placeholder_opponent' => $fixture->is_placeholder_opponent,
                 'played_at' => $fixture->played_at?->toDateString(),
                 'venue' => $fixture->venue,
                 'overs' => $fixture->overs,

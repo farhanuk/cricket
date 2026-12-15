@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $season_id
  * @property string $opponent
+ * @property bool $is_placeholder_opponent
  * @property Carbon|null $played_at
  * @property string|null $venue
  * @property int $overs
@@ -29,7 +30,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Pair> $pairs
  * @property-read Collection<int, Innings> $innings
  */
-#[Fillable(['season_id', 'opponent', 'played_at', 'venue', 'overs', 'balls_per_over', 'status', 'first_innings_team_id', 'track_bowling_wickets'])]
+#[Fillable(['season_id', 'opponent', 'is_placeholder_opponent', 'played_at', 'venue', 'overs', 'balls_per_over', 'status', 'first_innings_team_id', 'track_bowling_wickets'])]
 class Fixture extends Model
 {
     /** @use HasFactory<FixtureFactory> */
@@ -82,6 +83,7 @@ class Fixture extends Model
     {
         return [
             'played_at' => 'datetime',
+            'is_placeholder_opponent' => 'bool',
             'track_bowling_wickets' => 'bool',
         ];
     }

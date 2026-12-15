@@ -4,6 +4,7 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -24,6 +25,7 @@ type Fixture = {
     id: number;
     season_id: number;
     opponent: string;
+    is_placeholder_opponent: boolean;
     played_at: string | null;
     venue: string | null;
     overs: number;
@@ -38,7 +40,8 @@ type PageProps = {
 export default function FixturesEdit({ fixture, seasons }: PageProps) {
     const form = useForm({
         season_id: String(fixture.season_id),
-        opponent: fixture.opponent,
+        opponent: fixture.is_placeholder_opponent ? '' : fixture.opponent,
+        is_placeholder_opponent: fixture.is_placeholder_opponent,
         played_at: fixture.played_at ?? '',
         venue: fixture.venue ?? '',
         overs: fixture.overs,
@@ -51,6 +54,9 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
         form.transform((data) => ({
             ...data,
             season_id: data.season_id ? Number(data.season_id) : null,
+            opponent: data.is_placeholder_opponent
+                ? data.opponent || null
+                : data.opponent,
             played_at: data.played_at || null,
             venue: data.venue || null,
         }));
@@ -58,12 +64,16 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
         form.put(`/fixtures/${fixture.id}`);
     };
 
+    const heading = fixture.is_placeholder_opponent
+        ? 'Edit placeholder fixture'
+        : `Edit vs ${fixture.opponent}`;
+
     return (
         <>
-            <Head title={`Edit vs ${fixture.opponent}`} />
+            <Head title={heading} />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <Heading title={`Edit vs ${fixture.opponent}`} />
+                <Heading title={heading} />
 
                 <form onSubmit={submit} className="max-w-xl space-y-6">
                     <div className="grid gap-2">
@@ -91,18 +101,44 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
                         <InputError message={form.errors.season_id} />
                     </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="opponent">Opponent</Label>
-                        <Input
-                            id="opponent"
-                            value={form.data.opponent}
-                            onChange={(event) =>
-                                form.setData('opponent', event.target.value)
+                    <div className="flex items-start gap-3 rounded-lg border p-3">
+                        <Checkbox
+                            id="is_placeholder_opponent"
+                            checked={form.data.is_placeholder_opponent}
+                            onCheckedChange={(checked) =>
+                                form.setData(
+                                    'is_placeholder_opponent',
+                                    checked === true,
+                                )
                             }
-                            required
                         />
-                        <InputError message={form.errors.opponent} />
+                        <div className="grid gap-1">
+                            <Label htmlFor="is_placeholder_opponent">
+                                Opponent is a placeholder (doesn&apos;t count
+                                toward standings)
+                            </Label>
+                            <p className="text-muted-foreground text-sm">
+                                Use this for friendlies or when the opposition
+                                is unknown or doesn&apos;t matter.
+                            </p>
+                        </div>
                     </div>
+                    <InputError message={form.errors.is_placeholder_opponent} />
+
+                    {!form.data.is_placeholder_opponent && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="opponent">Opponent</Label>
+                            <Input
+                                id="opponent"
+                                value={form.data.opponent}
+                                onChange={(event) =>
+                                    form.setData('opponent', event.target.value)
+                                }
+                                required
+                            />
+                            <InputError message={form.errors.opponent} />
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
                         <Label htmlFor="played_at">Date</Label>

@@ -4,6 +4,7 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -32,6 +33,7 @@ export default function FixturesCreate({
     const form = useForm({
         season_id: defaultSeasonId ? String(defaultSeasonId) : '',
         opponent: '',
+        is_placeholder_opponent: false,
         played_at: '',
         venue: '',
         overs: 12,
@@ -44,6 +46,9 @@ export default function FixturesCreate({
         form.transform((data) => ({
             ...data,
             season_id: data.season_id ? Number(data.season_id) : null,
+            opponent: data.is_placeholder_opponent
+                ? data.opponent || null
+                : data.opponent,
             played_at: data.played_at || null,
             venue: data.venue || null,
         }));
@@ -84,19 +89,45 @@ export default function FixturesCreate({
                         <InputError message={form.errors.season_id} />
                     </div>
 
-                    <div className="grid gap-2">
-                        <Label htmlFor="opponent">Opponent</Label>
-                        <Input
-                            id="opponent"
-                            value={form.data.opponent}
-                            onChange={(event) =>
-                                form.setData('opponent', event.target.value)
+                    <div className="flex items-start gap-3 rounded-lg border p-3">
+                        <Checkbox
+                            id="is_placeholder_opponent"
+                            checked={form.data.is_placeholder_opponent}
+                            onCheckedChange={(checked) =>
+                                form.setData(
+                                    'is_placeholder_opponent',
+                                    checked === true,
+                                )
                             }
-                            required
-                            placeholder="Opponent team name"
                         />
-                        <InputError message={form.errors.opponent} />
+                        <div className="grid gap-1">
+                            <Label htmlFor="is_placeholder_opponent">
+                                Opponent is a placeholder (doesn&apos;t count
+                                toward standings)
+                            </Label>
+                            <p className="text-muted-foreground text-sm">
+                                Use this for friendlies or when the opposition
+                                is unknown or doesn&apos;t matter.
+                            </p>
+                        </div>
                     </div>
+                    <InputError message={form.errors.is_placeholder_opponent} />
+
+                    {!form.data.is_placeholder_opponent && (
+                        <div className="grid gap-2">
+                            <Label htmlFor="opponent">Opponent</Label>
+                            <Input
+                                id="opponent"
+                                value={form.data.opponent}
+                                onChange={(event) =>
+                                    form.setData('opponent', event.target.value)
+                                }
+                                required
+                                placeholder="Opponent team name"
+                            />
+                            <InputError message={form.errors.opponent} />
+                        </div>
+                    )}
 
                     <div className="grid gap-2">
                         <Label htmlFor="played_at">Date</Label>

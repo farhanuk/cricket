@@ -414,6 +414,9 @@ class StatsService
     }
 
     /**
+     * Season/team standings (W/L/T). Placeholder-opponent fixtures are excluded from
+     * standings; per-player batting/bowling aggregates elsewhere still include them.
+     *
      * @return array{played: int, won: int, lost: int, tied: int}
      */
     public function teamRecord(Season $season): array
@@ -424,6 +427,7 @@ class StatsService
         $tied = 0;
 
         $fixtures = $season->fixtures()
+            ->where('is_placeholder_opponent', false)
             ->with(['innings' => fn ($query) => $query->orderBy('sequence')])
             ->get();
 
