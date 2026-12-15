@@ -1,9 +1,11 @@
 <?php
 
 use App\Models\Fixture;
+use App\Models\Innings;
 use App\Models\Season;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\ScoringService;
 use App\Services\StatsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -15,16 +17,16 @@ function createCompletedRecordFixture(
     int $ourTotal,
     int $oppTotal,
 ): void {
-    $scoring = app(\App\Services\ScoringService::class);
+    $scoring = app(ScoringService::class);
 
     $fixture->update(['first_innings_team_id' => $team->id]);
 
-    $ourInnings = \App\Models\Innings::factory()->for($fixture)->create([
+    $ourInnings = Innings::factory()->for($fixture)->create([
         'batting_team_id' => $team->id,
         'sequence' => 1,
     ]);
 
-    $oppInnings = \App\Models\Innings::factory()->for($fixture)->create([
+    $oppInnings = Innings::factory()->for($fixture)->create([
         'batting_team_id' => null,
         'sequence' => 2,
     ]);

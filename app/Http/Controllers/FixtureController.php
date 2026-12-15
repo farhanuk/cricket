@@ -8,6 +8,7 @@ use App\Models\Fixture;
 use App\Models\Player;
 use App\Models\Season;
 use App\Support\SeasonAccess;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -253,7 +254,7 @@ class FixtureController extends Controller
     }
 
     /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Season>
+     * @return Collection<int, Season>
      */
     protected function seasonOptions(Request $request)
     {
