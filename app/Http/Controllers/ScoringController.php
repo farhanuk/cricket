@@ -139,6 +139,7 @@ class ScoringController extends Controller
     public function storeBlock(Request $request, Innings $innings): RedirectResponse|JsonResponse
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
+        SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
         if (! $innings->isOurs()) {
             abort(404);
@@ -203,6 +204,7 @@ class ScoringController extends Controller
     public function record(Request $request, Innings $innings, ScoringService $scoringService): RedirectResponse
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
+        SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
         if ($innings->isOurs()) {
             $validated = $request->validate([
@@ -233,6 +235,7 @@ class ScoringController extends Controller
     public function undo(Request $request, Innings $innings, ScoringService $scoringService): RedirectResponse
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
+        SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
         $scoringService->undoLast($innings);
 
@@ -245,6 +248,7 @@ class ScoringController extends Controller
     public function complete(Request $request, Innings $innings): RedirectResponse
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
+        SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
         $innings->completed_at = now();
         $innings->save();

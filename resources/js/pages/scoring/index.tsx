@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -436,6 +436,9 @@ function CricketBallIcon({ className }: { className?: string }) {
 
 export default function ScoringIndex(props: PageProps) {
     const { innings, fixture, team, isOurs, players } = props;
+    const { auth } = usePage().props;
+    const isSuperAdmin = auth.user?.role === 'super_admin';
+    const canReopenInnings = isSuperAdmin;
 
     const sync = useMemo(() => createSyncQueue(innings.id), [innings.id]);
     const sender = useMemo(() => createSender(innings.id), [innings.id]);
@@ -1364,21 +1367,36 @@ export default function ScoringIndex(props: PageProps) {
                 </div>
 
                 {state.is_complete && (
-                    <div className="mx-4 mt-4 rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-center">
-                        <p className="font-semibold text-green-700 dark:text-green-300">
-                            Innings complete
-                        </p>
-                        <p className="text-sm">
-                            Final score: {state.total_runs}/{state.wickets}
-                        </p>
-                        <button
-                            type="button"
-                            disabled={submitting}
-                            onClick={reopenInnings}
-                            className="text-primary mt-2 text-sm underline underline-offset-4 disabled:opacity-50"
-                        >
-                            Reopen innings
-                        </button>
+                    <div className="mx-4 mt-4 space-y-3">
+                        <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-3 text-center">
+                            <p className="font-semibold text-green-700 dark:text-green-300">
+                                Innings complete
+                            </p>
+                            <p className="text-sm">
+                                Final score: {state.total_runs}/{state.wickets}
+                            </p>
+                            {canReopenInnings && (
+                                <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={reopenInnings}
+                                    className="text-primary mt-2 text-sm underline underline-offset-4 disabled:opacity-50"
+                                >
+                                    Reopen innings
+                                </button>
+                            )}
+                        </div>
+                        {!canReopenInnings && (
+                            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center">
+                                <p className="font-semibold text-amber-800 dark:text-amber-200">
+                                    Match locked — only an admin can reopen
+                                </p>
+                                <p className="text-muted-foreground mt-1 text-sm">
+                                    You can view the scorecard and figures, but
+                                    scoring is read-only.
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -1605,14 +1623,16 @@ export default function ScoringIndex(props: PageProps) {
                         </div>
                     )}
 
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="min-h-14 w-full text-base"
-                        onClick={undoLast}
-                    >
-                        Undo last ball
-                    </Button>
+                    {!state.is_complete && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="min-h-14 w-full text-base"
+                            onClick={undoLast}
+                        >
+                            Undo last ball
+                        </Button>
+                    )}
 
                     {isOurs ? (
                         <>

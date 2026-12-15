@@ -52,6 +52,20 @@ class SeasonAccess
     }
 
     /**
+     * Season managers are view-only on locked (completed) innings; super admins may still mutate.
+     */
+    public static function authorizeUnlockedMutation(?User $user, Innings $innings): void
+    {
+        if ($innings->completed_at === null) {
+            return;
+        }
+
+        if ($user === null || ! $user->isSuperAdmin()) {
+            abort(403);
+        }
+    }
+
+    /**
      * Seasons the user may access, newest first.
      *
      * @return Builder<Season>

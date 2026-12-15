@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
@@ -97,6 +97,10 @@ export default function MatchIndex({
     match_started,
     selected_players_count,
 }: PageProps) {
+    const { auth } = usePage().props;
+    const isSuperAdmin = auth.user?.role === 'super_admin';
+    const hasLockedInnings = innings.some((entry) => entry.is_complete);
+    const showLockedBanner = hasLockedInnings && !isSuperAdmin;
     const squadReady = selected_players_count >= 2;
     const selectionHref = `/fixtures/${fixture.id}/selection`;
 
@@ -242,6 +246,18 @@ export default function MatchIndex({
                                 <p className="text-muted-foreground mt-1 text-sm">
                                     {team.name} {result.our_total} —{' '}
                                     {fixture.opponent} {result.opp_total}
+                                </p>
+                            </div>
+                        )}
+
+                        {showLockedBanner && (
+                            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-center">
+                                <p className="font-semibold text-amber-800 dark:text-amber-200">
+                                    Match locked — only an admin can reopen
+                                </p>
+                                <p className="text-muted-foreground mt-1 text-sm">
+                                    Completed innings are view-only. Open an
+                                    innings to see the scorecard and figures.
                                 </p>
                             </div>
                         )}
