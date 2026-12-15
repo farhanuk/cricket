@@ -35,12 +35,21 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $isPublicSurface = $request->routeIs('home', 'public.*');
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'auth' => [
-                'user' => $request->user(),
-            ],
+            'noindex' => $isPublicSurface,
+            'auth' => $isPublicSurface
+                ? [
+                    // Public pages never expose user accounts/emails.
+                    'user' => null,
+                    'can_manage' => $request->user() !== null,
+                ]
+                : [
+                    'user' => $request->user(),
+                ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

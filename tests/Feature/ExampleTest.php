@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\EnsurePublicViewAccess;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
@@ -11,8 +13,12 @@ class ExampleTest extends TestCase
 
     public function test_returns_a_successful_response()
     {
-        $response = $this->get(route('home'));
+        Config::set('public.require_password', true);
 
-        $response->assertRedirect(route('login'));
+        $response = $this->withSession([
+            EnsurePublicViewAccess::SESSION_KEY => true,
+        ])->get(route('home'));
+
+        $response->assertOk();
     }
 }

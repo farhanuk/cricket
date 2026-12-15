@@ -32,5 +32,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <env name="PUBLIC_VIEW_REQUIRE_PASSWORD" value="true"/>
+        <env name="PUBLIC_VIEW_PASSWORD" value="team-password"/>
     </php>
 </phpunit>

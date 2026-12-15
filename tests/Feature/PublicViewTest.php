@@ -1,0 +1,187 @@
+<?php
+
+use App\Http\Middleware\EnsurePublicViewAccess;
+use App\Models\Fixture;
+use App\Models\Innings;
+use App\Models\Player;
+use App\Models\Season;
+use App\Models\Team;
+use App\Models\User;
+use App\Services\ScoringService;
+use App\Services\StatsService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Config;
+use Inertia\Testing\AssertableInertia as Assert;
+
+uses(RefreshDatabase::class);
+
+function unlockPublicView(): void
+{
+    session([EnsurePublicViewAccess::SESSION_KEY => true]);
+}
+
+function createPublicCompletedFixture(
+    Season $season,
+    Team $team,
+    int $ourTotal,
+    int $oppTotal,
+    bool $placeholder = false,
+): Fixture {
+    $fixture = Fixture::factory()->for($season)->create([
+        'opponent' => $placeholder ? 'Placeholder' : 'Rivals CC',
+        'is_placeholder_opponent' => $placeholder,
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+
+    $scoring = app(ScoringService::class);
+    $fixture->update(['first_innings_team_id' => $team->id]);
+
+    $ourInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 1,
+    ]);
+    $oppInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => null,
+        'sequence' => 2,
+    ]);
+
+    $scoring->record($ourInnings, ['striker_id' => null, 'runs' => $ourTotal]);
+    $scoring->record($oppInnings, ['bowler_id' => null, 'runs' => $oppTotal]);
+    $ourInnings->update(['completed_at' => now()]);
+    $oppInnings->update(['completed_at' => now()]);
+
+    return $fixture;
+}
+
+it('requires the shared password when the public gate is enabled', function () {
+    Config::set('public.require_password', true);
+    Config::set('public.password', 'team-password');
+
+    $this->get(route('home'))
+        ->assertRedirect(route('public.enter'));
+
+    $this->from(route('public.enter'))
+        ->post(route('public.enter.store'), ['password' => 'wrong'])
+        ->assertRedirect(route('public.enter'))
+        ->assertSessionHasErrors('password');
+
+    $this->from(route('public.enter'))
+        ->post(route('public.enter.store'), ['password' => 'team-password'])
+        ->assertRedirect(route('home'))
+        ->assertSessionHas(EnsurePublicViewAccess::SESSION_KEY, true);
+
+    $this->withSession([EnsurePublicViewAccess::SESSION_KEY => true])
+        ->get(route('home'))
+        ->assertOk();
+});
+
+it('is open when the public password gate is disabled', function () {
+    Config::set('public.require_password', false);
+
+    $this->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('public/home'));
+});
+
+it('exposes player stats without user emails or accounts in public props', function () {
+    Config::set('public.require_password', true);
+    unlockPublicView();
+
+    $team = Team::factory()->create(['name' => 'Drive to Survive']);
+    $season = Season::factory()->for($team)->create(['name' => 'Public Season']);
+    $player = Player::factory()->for($team)->create(['name' => 'Alex Batter']);
+
+    $fixture = Fixture::factory()->for($season)->create([
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+    $innings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($innings, [
+        'striker_id' => $player->id,
+        'runs' => 12,
+    ]);
+
+    User::factory()->superAdmin()->create([
+        'email' => 'secret-admin@example.com',
+    ]);
+
+    $this->withSession([EnsurePublicViewAccess::SESSION_KEY => true])
+        ->get(route('home'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/home')
+            ->where('auth.user', null)
+            ->has('batting')
+            ->where('batting.0.player', 'Alex Batter')
+            ->missing('batting.0.email')
+            ->missing('users')
+            ->missing('managers'));
+});
+
+it('excludes placeholder opponent fixtures from public standings', function () {
+    Config::set('public.require_password', false);
+
+    $team = Team::factory()->create(['name' => 'Drive to Survive']);
+    $season = Season::factory()->for($team)->create();
+
+    createPublicCompletedFixture($season, $team, 120, 100, placeholder: false);
+    createPublicCompletedFixture($season, $team, 150, 50, placeholder: true);
+
+    expect(app(StatsService::class)->standings($season))->toBe([
+        [
+            'team' => 'Drive to Survive',
+            'played' => 1,
+            'won' => 1,
+            'lost' => 0,
+            'tied' => 0,
+        ],
+    ]);
+
+    $this->get(route('home', ['season' => $season->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('standings.0.played', 1)
+            ->where('standings.0.won', 1));
+});
+
+it('narrows public leaderboards when a season filter is applied', function () {
+    Config::set('public.require_password', false);
+
+    $team = Team::factory()->create();
+    $seasonA = Season::factory()->for($team)->create(['name' => 'Season A']);
+    $seasonB = Season::factory()->for($team)->create(['name' => 'Season B']);
+
+    $playerA = Player::factory()->for($team)->create(['name' => 'Only A']);
+    $playerB = Player::factory()->for($team)->create(['name' => 'Only B']);
+
+    $fixtureA = Fixture::factory()->for($seasonA)->create(['overs' => 12, 'balls_per_over' => 6]);
+    $inningsA = Innings::factory()->for($fixtureA)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($inningsA, ['striker_id' => $playerA->id, 'runs' => 20]);
+
+    $fixtureB = Fixture::factory()->for($seasonB)->create(['overs' => 12, 'balls_per_over' => 6]);
+    $inningsB = Innings::factory()->for($fixtureB)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($inningsB, ['striker_id' => $playerB->id, 'runs' => 30]);
+
+    $this->get(route('home', ['season' => $seasonA->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('selectedSeasonId', $seasonA->id)
+            ->has('batting', 1)
+            ->where('batting.0.player', 'Only A'));
+
+    $this->get(route('home', ['season' => 'all']))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('selectedSeasonId', null)
+            ->has('batting', 2));
+});

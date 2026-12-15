@@ -6,6 +6,8 @@ use App\Models\Delivery;
 use App\Models\Innings;
 use App\Models\Player;
 use App\Models\Season;
+use App\Models\Team;
+use Illuminate\Support\Collection;
 use RuntimeException;
 
 class StatsService
@@ -149,53 +151,85 @@ class StatsService
      */
     public function seasonBatting(Season $season): array
     {
-        $season->loadMissing('team');
-        $teamId = $season->team_id;
+        return $this->battingLeaderboard($season);
+    }
+
+    /**
+     * Batting leaderboard for one season, or all-time when $season is null.
+     *
+     * @return list<array{
+     *     player: string,
+     *     innings: int,
+     *     runs: int,
+     *     balls: int,
+     *     fours: int,
+     *     fives: int,
+     *     sixes: int,
+     *     dismissals: int,
+     *     best: int,
+     *     strike_rate: float
+     * }>
+     */
+    public function battingLeaderboard(?Season $season = null): array
+    {
+        $seasons = $this->seasonsForLeaderboard($season);
 
         /** @var array<int, array{player: string, innings: int, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, best: int}> $byPlayer */
         $byPlayer = [];
 
-        $inningsList = Innings::query()
-            ->whereHas('fixture', fn ($query) => $query->where('season_id', $season->id))
-            ->where('batting_team_id', $teamId)
-            ->with(['deliveries.striker'])
-            ->get();
-
-        foreach ($inningsList as $innings) {
-            /** @var array<int, array{player_id: int, player: string, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, first_delivery_id: int}> $inningsStrikers */
-            $inningsStrikers = [];
-
-            foreach ($innings->deliveries->whereNotNull('striker_id') as $delivery) {
-                $this->accumulateBattingDelivery($inningsStrikers, $delivery);
+        foreach ($seasons as $seasonRow) {
+            if ($seasonRow->team_id === null) {
+                $seasonRow->refresh();
             }
 
-            foreach ($inningsStrikers as $strikerId => $stats) {
-                if ($stats['balls'] < 1) {
-                    continue;
+            $teamId = $seasonRow->team_id;
+
+            if ($teamId === null) {
+                continue;
+            }
+
+            $inningsList = Innings::query()
+                ->whereHas('fixture', fn ($query) => $query->where('season_id', $seasonRow->id))
+                ->where('batting_team_id', $teamId)
+                ->with(['deliveries.striker'])
+                ->get();
+
+            foreach ($inningsList as $innings) {
+                /** @var array<int, array{player_id: int, player: string, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, first_delivery_id: int}> $inningsStrikers */
+                $inningsStrikers = [];
+
+                foreach ($innings->deliveries->whereNotNull('striker_id') as $delivery) {
+                    $this->accumulateBattingDelivery($inningsStrikers, $delivery);
                 }
 
-                if (! isset($byPlayer[$strikerId])) {
-                    $byPlayer[$strikerId] = [
-                        'player' => $stats['player'],
-                        'innings' => 0,
-                        'runs' => 0,
-                        'balls' => 0,
-                        'fours' => 0,
-                        'fives' => 0,
-                        'sixes' => 0,
-                        'dismissals' => 0,
-                        'best' => 0,
-                    ];
-                }
+                foreach ($inningsStrikers as $strikerId => $stats) {
+                    if ($stats['balls'] < 1) {
+                        continue;
+                    }
 
-                $byPlayer[$strikerId]['innings']++;
-                $byPlayer[$strikerId]['runs'] += $stats['runs'];
-                $byPlayer[$strikerId]['balls'] += $stats['balls'];
-                $byPlayer[$strikerId]['fours'] += $stats['fours'];
-                $byPlayer[$strikerId]['fives'] += $stats['fives'];
-                $byPlayer[$strikerId]['sixes'] += $stats['sixes'];
-                $byPlayer[$strikerId]['dismissals'] += $stats['dismissals'];
-                $byPlayer[$strikerId]['best'] = max($byPlayer[$strikerId]['best'], $stats['runs']);
+                    if (! isset($byPlayer[$strikerId])) {
+                        $byPlayer[$strikerId] = [
+                            'player' => $stats['player'],
+                            'innings' => 0,
+                            'runs' => 0,
+                            'balls' => 0,
+                            'fours' => 0,
+                            'fives' => 0,
+                            'sixes' => 0,
+                            'dismissals' => 0,
+                            'best' => 0,
+                        ];
+                    }
+
+                    $byPlayer[$strikerId]['innings']++;
+                    $byPlayer[$strikerId]['runs'] += $stats['runs'];
+                    $byPlayer[$strikerId]['balls'] += $stats['balls'];
+                    $byPlayer[$strikerId]['fours'] += $stats['fours'];
+                    $byPlayer[$strikerId]['fives'] += $stats['fives'];
+                    $byPlayer[$strikerId]['sixes'] += $stats['sixes'];
+                    $byPlayer[$strikerId]['dismissals'] += $stats['dismissals'];
+                    $byPlayer[$strikerId]['best'] = max($byPlayer[$strikerId]['best'], $stats['runs']);
+                }
             }
         }
 
@@ -229,61 +263,89 @@ class StatsService
      */
     public function seasonBowling(Season $season): array
     {
+        return $this->bowlingLeaderboard($season);
+    }
+
+    /**
+     * Bowling leaderboard for one season, or all-time when $season is null.
+     *
+     * @return list<array{
+     *     player: string,
+     *     overs: string,
+     *     runs: int,
+     *     wickets: int,
+     *     economy: float,
+     *     wides: int,
+     *     no_balls: int,
+     *     best: string
+     * }>
+     */
+    public function bowlingLeaderboard(?Season $season = null): array
+    {
+        $seasons = $this->seasonsForLeaderboard($season);
+
         /** @var array<int, array{player: string, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int, overs_decimal: float, best_wickets: int, best_runs: int}> $byPlayer */
         $byPlayer = [];
 
-        $inningsList = Innings::query()
-            ->whereHas('fixture', fn ($query) => $query->where('season_id', $season->id))
-            ->whereNull('batting_team_id')
-            ->with(['deliveries.bowler', 'fixture'])
-            ->get();
+        foreach ($seasons as $seasonRow) {
+            $inningsList = Innings::query()
+                ->whereHas('fixture', fn ($query) => $query->where('season_id', $seasonRow->id))
+                ->whereNull('batting_team_id')
+                ->with(['deliveries.bowler', 'fixture'])
+                ->get();
 
-        foreach ($inningsList as $innings) {
-            $ballsPerOver = $innings->fixture->balls_per_over;
+            foreach ($inningsList as $innings) {
+                $ballsPerOver = $innings->fixture->balls_per_over;
 
-            /** @var array<int, array{player_id: int, name: string, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int}> $inningsBowlers */
-            $inningsBowlers = [];
+                /** @var array<int, array{player_id: int, name: string, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int}> $inningsBowlers */
+                $inningsBowlers = [];
 
-            foreach ($innings->deliveries->whereNotNull('bowler_id') as $delivery) {
-                $this->accumulateBowlingDelivery($inningsBowlers, $delivery);
-            }
-
-            foreach ($inningsBowlers as $bowlerId => $stats) {
-                if (! isset($byPlayer[$bowlerId])) {
-                    $byPlayer[$bowlerId] = [
-                        'player' => $stats['name'],
-                        'counting_balls' => 0,
-                        'runs' => 0,
-                        'wickets' => 0,
-                        'wides' => 0,
-                        'no_balls' => 0,
-                        'overs_decimal' => 0.0,
-                        'best_wickets' => 0,
-                        'best_runs' => 0,
-                    ];
+                foreach ($innings->deliveries->whereNotNull('bowler_id') as $delivery) {
+                    $this->accumulateBowlingDelivery($inningsBowlers, $delivery);
                 }
 
-                $byPlayer[$bowlerId]['counting_balls'] += $stats['counting_balls'];
-                $byPlayer[$bowlerId]['runs'] += $stats['runs'];
-                $byPlayer[$bowlerId]['wickets'] += $stats['wickets'];
-                $byPlayer[$bowlerId]['wides'] += $stats['wides'];
-                $byPlayer[$bowlerId]['no_balls'] += $stats['no_balls'];
-                $byPlayer[$bowlerId]['overs_decimal'] += $stats['counting_balls'] / $ballsPerOver;
+                foreach ($inningsBowlers as $bowlerId => $stats) {
+                    if (! isset($byPlayer[$bowlerId])) {
+                        $byPlayer[$bowlerId] = [
+                            'player' => $stats['name'],
+                            'counting_balls' => 0,
+                            'runs' => 0,
+                            'wickets' => 0,
+                            'wides' => 0,
+                            'no_balls' => 0,
+                            'overs_decimal' => 0.0,
+                            'best_wickets' => 0,
+                            'best_runs' => 0,
+                        ];
+                    }
 
-                if (
-                    $stats['wickets'] > $byPlayer[$bowlerId]['best_wickets']
-                    || (
-                        $stats['wickets'] === $byPlayer[$bowlerId]['best_wickets']
-                        && $stats['runs'] < $byPlayer[$bowlerId]['best_runs']
-                    )
-                ) {
-                    $byPlayer[$bowlerId]['best_wickets'] = $stats['wickets'];
-                    $byPlayer[$bowlerId]['best_runs'] = $stats['runs'];
+                    $byPlayer[$bowlerId]['counting_balls'] += $stats['counting_balls'];
+                    $byPlayer[$bowlerId]['runs'] += $stats['runs'];
+                    $byPlayer[$bowlerId]['wickets'] += $stats['wickets'];
+                    $byPlayer[$bowlerId]['wides'] += $stats['wides'];
+                    $byPlayer[$bowlerId]['no_balls'] += $stats['no_balls'];
+                    $byPlayer[$bowlerId]['overs_decimal'] += $stats['counting_balls'] / $ballsPerOver;
+
+                    if (
+                        $stats['wickets'] > $byPlayer[$bowlerId]['best_wickets']
+                        || (
+                            $stats['wickets'] === $byPlayer[$bowlerId]['best_wickets']
+                            && $stats['runs'] < $byPlayer[$bowlerId]['best_runs']
+                        )
+                    ) {
+                        $byPlayer[$bowlerId]['best_wickets'] = $stats['wickets'];
+                        $byPlayer[$bowlerId]['best_runs'] = $stats['runs'];
+                    }
                 }
             }
         }
 
-        $defaultBallsPerOver = (int) ($season->fixtures()->value('balls_per_over') ?? 6);
+        $defaultBallsPerOver = 6;
+        if ($season !== null) {
+            $defaultBallsPerOver = (int) ($season->fixtures()->value('balls_per_over') ?? 6);
+        } elseif ($seasons->isNotEmpty()) {
+            $defaultBallsPerOver = (int) ($seasons->first()->fixtures()->value('balls_per_over') ?? 6);
+        }
 
         $rows = [];
 
@@ -313,6 +375,77 @@ class StatsService
         });
 
         return $rows;
+    }
+
+    /**
+     * Team W/L/T standings for one season, or all-time per team when $season is null.
+     * Placeholder-opponent fixtures are excluded via teamRecord().
+     *
+     * @return list<array{team: string, played: int, won: int, lost: int, tied: int}>
+     */
+    public function standings(?Season $season = null): array
+    {
+        if ($season !== null) {
+            // Ensure team_id is present even if the Season was loaded with a partial select.
+            if ($season->team_id === null) {
+                $season->refresh();
+            }
+
+            $season->loadMissing('team');
+
+            if ($season->team === null) {
+                return [];
+            }
+
+            // teamRecord() excludes placeholder-opponent fixtures before any result math.
+            return [[
+                'team' => $season->team->name,
+                ...$this->teamRecord($season),
+            ]];
+        }
+
+        return Team::query()
+            ->whereHas('seasons')
+            ->with('seasons')
+            ->orderBy('name')
+            ->get()
+            ->map(function (Team $team) {
+                $played = 0;
+                $won = 0;
+                $lost = 0;
+                $tied = 0;
+
+                foreach ($team->seasons as $seasonRow) {
+                    $record = $this->teamRecord($seasonRow);
+                    $played += $record['played'];
+                    $won += $record['won'];
+                    $lost += $record['lost'];
+                    $tied += $record['tied'];
+                }
+
+                return [
+                    'team' => $team->name,
+                    'played' => $played,
+                    'won' => $won,
+                    'lost' => $lost,
+                    'tied' => $tied,
+                ];
+            })
+            ->filter(fn (array $row) => $row['team'] !== null && $row['team'] !== '')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @return Collection<int, Season>
+     */
+    protected function seasonsForLeaderboard(?Season $season): Collection
+    {
+        if ($season !== null) {
+            return collect([$season]);
+        }
+
+        return Season::query()->orderByDesc('id')->get();
     }
 
     /**
@@ -465,10 +598,14 @@ class StatsService
     {
         $strikerId = $delivery->striker_id;
 
+        if ($strikerId === null || $delivery->striker === null) {
+            return;
+        }
+
         if (! isset($byStriker[$strikerId])) {
             $byStriker[$strikerId] = [
                 'player_id' => $strikerId,
-                'player' => $delivery->striker->name,
+                'player' => $this->formatPlayerLabel($delivery->striker),
                 'runs' => 0,
                 'balls' => 0,
                 'fours' => 0,
@@ -509,10 +646,14 @@ class StatsService
     {
         $bowlerId = $delivery->bowler_id;
 
+        if ($bowlerId === null || $delivery->bowler === null) {
+            return;
+        }
+
         if (! isset($byBowler[$bowlerId])) {
             $byBowler[$bowlerId] = [
                 'player_id' => $bowlerId,
-                'name' => $delivery->bowler->name,
+                'name' => $this->formatPlayerLabel($delivery->bowler),
                 'counting_balls' => 0,
                 'runs' => 0,
                 'wickets' => 0,

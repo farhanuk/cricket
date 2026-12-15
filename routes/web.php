@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FixtureController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\PlayerController;
+use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ScoringController;
 use App\Http\Controllers\SeasonController;
 use App\Http\Controllers\StatsController;
@@ -12,13 +13,14 @@ use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TeamPlayerController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    if (auth()->check()) {
-        return redirect()->route('dashboard');
-    }
+Route::get('enter', [PublicController::class, 'enter'])->name('public.enter');
+Route::post('enter', [PublicController::class, 'unlock'])
+    ->middleware('throttle:5,1')
+    ->name('public.enter.store');
 
-    return redirect()->route('login');
-})->name('home');
+Route::middleware('public_gate')->group(function () {
+    Route::get('/', [PublicController::class, 'index'])->name('home');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
