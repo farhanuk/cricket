@@ -71,6 +71,7 @@
         "lightningcss-win32-x64-msvc": "^1.29.1"
     },
     "lint-staged": {
-        "*.{ts,tsx,js,jsx,css,json}": "vp check --fix"
+        "*.{ts,tsx,js,jsx,css,json}": "vp check --fix",
+        "*.php": "vendor/bin/pint"
     }
 }
