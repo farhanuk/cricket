@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import SeasonFilter from '@/components/season-filter';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
     Table,
@@ -9,6 +10,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { dashboard } from '@/routes';
+
+type SeasonOption = {
+    id: number;
+    name: string;
+};
 
 type TeamRecord = {
     played: number;
@@ -37,6 +43,10 @@ type RecentFixture = {
 };
 
 type PageProps = {
+    seasons: SeasonOption[];
+    selectedSeasonId: number | null;
+    season: SeasonOption | null;
+    team: { id: number; name: string } | null;
     teamRecord: TeamRecord;
     topBatsmen: TopBatsman[];
     topBowlers: TopBowler[];
@@ -56,6 +66,10 @@ function formatDate(value: string | null): string {
 }
 
 export default function Dashboard({
+    seasons,
+    selectedSeasonId,
+    season,
+    team,
     teamRecord,
     topBatsmen,
     topBowlers,
@@ -66,6 +80,24 @@ export default function Dashboard({
             <Head title="Dashboard" />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h1 className="text-xl font-semibold tracking-tight">
+                            {season?.name ?? 'Dashboard'}
+                        </h1>
+                        {team?.name && (
+                            <p className="text-muted-foreground text-sm">
+                                {team.name}
+                            </p>
+                        )}
+                    </div>
+                    <SeasonFilter
+                        seasons={seasons}
+                        selectedSeasonId={selectedSeasonId}
+                        url="/dashboard"
+                    />
+                </div>
+
                 <Card>
                     <CardHeader>
                         <CardTitle>Season record</CardTitle>

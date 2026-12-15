@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Fixture;
-use App\Models\Season;
-use App\Models\Team;
 use App\Services\ScoringService;
 use App\Services\StatsService;
+use App\Support\SeasonAccess;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -16,15 +16,18 @@ class DashboardController extends Controller
     /**
      * Show the dashboard with season summary stats.
      */
-    public function index(StatsService $statsService, ScoringService $scoringService): Response
+    public function index(Request $request, StatsService $statsService, ScoringService $scoringService): Response
     {
-        $primaryTeam = Team::primary();
-        $season = ($primaryTeam !== null
-            ? Season::query()->where('team_id', $primaryTeam->id)->latest()->first()
-            : null) ?? Season::query()->latest()->first();
+        $user = $request->user();
+        $seasons = SeasonAccess::seasonsFor($user);
+        $season = SeasonAccess::resolveSelectedSeason($request, $seasons);
 
         if ($season === null) {
             return Inertia::render('dashboard', [
+                'seasons' => [],
+                'selectedSeasonId' => null,
+                'season' => null,
+                'team' => $user->team?->only(['id', 'name']),
                 'teamRecord' => [
                     'played' => 0,
                     'won' => 0,
@@ -36,6 +39,8 @@ class DashboardController extends Controller
                 'recentFixtures' => [],
             ]);
         }
+
+        $season->loadMissing('team');
 
         $topBatsmen = collect($statsService->seasonBatting($season))
             ->take(5)
@@ -87,7 +92,13 @@ class DashboardController extends Controller
             ->values()
             ->all();
 
+        $team = $user->team ?? $season->team;
+
         return Inertia::render('dashboard', [
+            'seasons' => $seasons->map->only(['id', 'name'])->values(),
+            'selectedSeasonId' => $season->id,
+            'season' => $season->only(['id', 'name']),
+            'team' => $team?->only(['id', 'name']),
             'teamRecord' => $statsService->teamRecord($season),
             'topBatsmen' => $topBatsmen,
             'topBowlers' => $topBowlers,

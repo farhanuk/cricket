@@ -80,7 +80,7 @@ function createBothInnings(Fixture $fixture, Team $team, string $batsFirst): voi
 
 test('start with bats_first them creates opposition first innings and ours second', function () {
     ['fixture' => $fixture, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->create();
+    $user = User::factory()->superAdmin()->create();
 
     $this->actingAs($user)
         ->post("/fixtures/{$fixture->id}/score", ['bats_first' => 'them'])
@@ -99,7 +99,7 @@ test('start with bats_first them creates opposition first innings and ours secon
 
 test('start with bats_first us creates our first innings and opposition second', function () {
     ['fixture' => $fixture, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->create();
+    $user = User::factory()->superAdmin()->create();
 
     $this->actingAs($user)
         ->post("/fixtures/{$fixture->id}/score", ['bats_first' => 'us'])
@@ -180,7 +180,7 @@ test('result returns opposition_win with correct margin', function () {
 
 test('record requires striker_id for our innings', function () {
     ['fixture' => $fixture, 'players' => $players, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->create();
+    $user = User::factory()->superAdmin()->create();
 
     createBothInnings($fixture, $team, 'us');
 
@@ -195,7 +195,7 @@ test('record requires striker_id for our innings', function () {
 
 test('record requires bowler_id for opposition innings', function () {
     ['fixture' => $fixture, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->create();
+    $user = User::factory()->superAdmin()->create();
 
     createBothInnings($fixture, $team, 'them');
 
@@ -210,7 +210,7 @@ test('record requires bowler_id for opposition innings', function () {
 
 test('record accepts striker_id for our innings and bowler_id for opposition innings', function () {
     ['fixture' => $fixture, 'players' => $players, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->create();
+    $user = User::factory()->superAdmin()->create();
 
     createBothInnings($fixture, $team, 'us');
 

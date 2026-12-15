@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Fixture;
 use App\Services\ScoringService;
 use App\Services\StatsService;
+use App\Support\SeasonAccess;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use RuntimeException;
@@ -14,8 +16,10 @@ class MatchController extends Controller
     /**
      * Show the match hub for a fixture.
      */
-    public function show(Fixture $fixture, ScoringService $scoringService): Response
+    public function show(Request $request, Fixture $fixture, ScoringService $scoringService): Response
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $fixture->load(['season.team', 'innings' => fn ($query) => $query->orderBy('sequence')]);
 
         $selectedPlayersCount = $fixture->selections()->count();
@@ -64,8 +68,10 @@ class MatchController extends Controller
     /**
      * Show the full scorecard for a fixture.
      */
-    public function scorecard(Fixture $fixture, ScoringService $scoringService, StatsService $statsService): Response
+    public function scorecard(Request $request, Fixture $fixture, ScoringService $scoringService, StatsService $statsService): Response
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $fixture->load(['season.team', 'innings' => fn ($query) => $query->orderBy('sequence')]);
 
         $team = $fixture->season->team;

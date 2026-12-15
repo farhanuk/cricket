@@ -7,7 +7,7 @@ use App\Http\Requests\UpdateFixtureRequest;
 use App\Models\Fixture;
 use App\Models\Player;
 use App\Models\Season;
-use App\Models\Team;
+use App\Support\SeasonAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -17,24 +17,38 @@ use Inertia\Response;
 class FixtureController extends Controller
 {
     /**
-     * Display a listing of fixtures.
+     * Display a listing of fixtures for accessible seasons.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $user = $request->user();
+        $seasons = SeasonAccess::seasonsFor($user);
+        $selectedSeasonId = SeasonAccess::resolveFixtureSeasonFilter($request, $user, $seasons);
+
+        $fixturesQuery = Fixture::query()
+            ->with('season:id,name')
+            ->orderByRaw('played_at IS NULL, played_at DESC');
+
+        SeasonAccess::constrainFixtures($fixturesQuery, $user);
+
+        if ($selectedSeasonId !== null) {
+            $fixturesQuery->where('season_id', $selectedSeasonId);
+        }
+
         return Inertia::render('fixtures/index', [
-            'fixtures' => Fixture::query()
-                ->with('season:id,name')
-                ->orderByRaw('played_at IS NULL, played_at DESC')
-                ->get(),
+            'fixtures' => $fixturesQuery->get(),
+            'seasons' => $seasons->map->only(['id', 'name'])->values(),
+            'selectedSeasonId' => $selectedSeasonId,
+            'allowAllSeasons' => $user->isSuperAdmin() || $seasons->count() > 1,
         ]);
     }
 
     /**
      * Show the form for creating a new fixture.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
-        $seasons = $this->seasonOptions();
+        $seasons = $this->seasonOptions($request);
 
         return Inertia::render('fixtures/create', [
             'seasons' => $seasons,
@@ -47,21 +61,27 @@ class FixtureController extends Controller
      */
     public function store(StoreFixtureRequest $request): RedirectResponse
     {
+        $validated = $request->validated();
+        $season = Season::query()->findOrFail($validated['season_id']);
+        SeasonAccess::authorize($request->user(), $season);
+
         Fixture::create([
-            ...$request->validated(),
+            ...$validated,
             'status' => 'scheduled',
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Fixture created.')]);
 
-        return redirect()->route('fixtures.index');
+        return redirect()->route('fixtures.index', ['season' => $season->id]);
     }
 
     /**
      * Show the form for editing a fixture.
      */
-    public function edit(Fixture $fixture): Response
+    public function edit(Request $request, Fixture $fixture): Response
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         return Inertia::render('fixtures/edit', [
             'fixture' => [
                 'id' => $fixture->id,
@@ -72,7 +92,7 @@ class FixtureController extends Controller
                 'overs' => $fixture->overs,
                 'balls_per_over' => $fixture->balls_per_over,
             ],
-            'seasons' => $this->seasonOptions(),
+            'seasons' => $this->seasonOptions($request),
         ]);
     }
 
@@ -81,35 +101,35 @@ class FixtureController extends Controller
      */
     public function update(UpdateFixtureRequest $request, Fixture $fixture): RedirectResponse
     {
-        $fixture->update($request->validated());
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
+        $validated = $request->validated();
+        $season = Season::query()->findOrFail($validated['season_id']);
+        SeasonAccess::authorize($request->user(), $season);
+
+        $fixture->update($validated);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Fixture updated.')]);
 
-        return redirect()->route('fixtures.index');
-    }
-
-    /**
-     * @return \Illuminate\Database\Eloquent\Collection<int, Season>
-     */
-    protected function seasonOptions()
-    {
-        return Season::query()
-            ->orderByDesc('id')
-            ->get(['id', 'name']);
+        return redirect()->route('fixtures.index', ['season' => $season->id]);
     }
 
     /**
      * Show the player selection screen for a fixture.
      */
-    public function selection(Fixture $fixture): Response
+    public function selection(Request $request, Fixture $fixture): Response
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $fixture->loadMissing('season');
-        $teamId = $fixture->season?->team_id ?? Team::primary()?->id;
+        $teamId = $fixture->season?->team_id;
 
         $playersQuery = Player::query()->orderBy('squad_number');
 
         if ($teamId !== null) {
             $playersQuery->where('team_id', $teamId);
+        } else {
+            $playersQuery->whereRaw('0 = 1');
         }
 
         return Inertia::render('fixtures/selection', [
@@ -124,6 +144,8 @@ class FixtureController extends Controller
      */
     public function storeSelection(Request $request, Fixture $fixture): RedirectResponse
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $validated = $request->validate([
             'player_ids' => ['array'],
             'player_ids.*' => ['exists:players,id'],
@@ -139,14 +161,16 @@ class FixtureController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Selection saved.')]);
 
-        return redirect()->route('fixtures.index');
+        return redirect()->route('fixtures.index', ['season' => $fixture->season_id]);
     }
 
     /**
      * Show the batting pairs screen for a fixture.
      */
-    public function pairs(Fixture $fixture): Response
+    public function pairs(Request $request, Fixture $fixture): Response
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $selectedPlayerIds = $fixture->selections()->pluck('player_id');
 
         return Inertia::render('fixtures/pairs', [
@@ -166,6 +190,8 @@ class FixtureController extends Controller
      */
     public function storePairs(Request $request, Fixture $fixture): RedirectResponse
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $validated = $request->validate([
             'pairs' => ['required', 'array', 'size:4'],
             'pairs.*.position' => ['required', 'integer', 'min:1', 'max:4'],
@@ -207,18 +233,29 @@ class FixtureController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Pairs saved.')]);
 
-        return redirect()->route('fixtures.index');
+        return redirect()->route('fixtures.index', ['season' => $fixture->season_id]);
     }
 
     /**
      * Delete a fixture and all related match data.
      */
-    public function destroy(Fixture $fixture): RedirectResponse
+    public function destroy(Request $request, Fixture $fixture): RedirectResponse
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
+        $seasonId = $fixture->season_id;
         $fixture->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Fixture deleted.')]);
 
-        return redirect()->route('fixtures.index');
+        return redirect()->route('fixtures.index', ['season' => $seasonId]);
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, Season>
+     */
+    protected function seasonOptions(Request $request)
+    {
+        return SeasonAccess::seasonsFor($request->user());
     }
 }

@@ -1,5 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import Heading from '@/components/heading';
+import SeasonFilter from '@/components/season-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,8 +21,16 @@ type Fixture = {
     season?: { id: number; name: string } | null;
 };
 
+type SeasonOption = {
+    id: number;
+    name: string;
+};
+
 type PageProps = {
     fixtures: Fixture[];
+    seasons: SeasonOption[];
+    selectedSeasonId: number | null;
+    allowAllSeasons: boolean;
 };
 
 function startOfToday(): Date {
@@ -89,17 +98,30 @@ function FixtureDate({
     );
 }
 
-export default function FixturesIndex({ fixtures }: PageProps) {
+export default function FixturesIndex({
+    fixtures,
+    seasons,
+    selectedSeasonId,
+    allowAllSeasons,
+}: PageProps) {
     return (
         <>
             <Head title="Fixtures" />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex items-center justify-between gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                     <Heading title="Fixtures" />
-                    <Button asChild>
-                        <Link href={create()}>New fixture</Link>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <SeasonFilter
+                            seasons={seasons}
+                            selectedSeasonId={selectedSeasonId}
+                            allowAll={allowAllSeasons}
+                            url="/fixtures"
+                        />
+                        <Button asChild>
+                            <Link href={create()}>New fixture</Link>
+                        </Button>
+                    </div>
                 </div>
 
                 {fixtures.length === 0 ? (

@@ -8,9 +8,11 @@ use App\Models\Innings;
 use App\Models\Player;
 use App\Services\ScoringService;
 use App\Services\StatsService;
+use App\Support\SeasonAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -23,6 +25,8 @@ class ScoringController extends Controller
      */
     public function start(Request $request, Fixture $fixture): RedirectResponse
     {
+        SeasonAccess::authorizeFixture($request->user(), $fixture);
+
         $fixture->load('season');
 
         if ($fixture->innings()->doesntExist()) {
@@ -71,8 +75,10 @@ class ScoringController extends Controller
     /**
      * Show the scoring screen for an innings.
      */
-    public function show(Innings $innings, ScoringService $scoringService, StatsService $statsService): Response
+    public function show(Request $request, Innings $innings, ScoringService $scoringService, StatsService $statsService): Response
     {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+
         $innings->load(['fixture.season.team', 'fixture.selections.player']);
 
         $fixture = $innings->fixture;
@@ -132,6 +138,8 @@ class ScoringController extends Controller
      */
     public function storeBlock(Request $request, Innings $innings): RedirectResponse|JsonResponse
     {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+
         if (! $innings->isOurs()) {
             abort(404);
         }
@@ -194,6 +202,8 @@ class ScoringController extends Controller
      */
     public function record(Request $request, Innings $innings, ScoringService $scoringService): RedirectResponse
     {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+
         if ($innings->isOurs()) {
             $validated = $request->validate([
                 'striker_id' => ['required', 'exists:players,id'],
@@ -220,8 +230,10 @@ class ScoringController extends Controller
     /**
      * Undo the last delivery for an innings.
      */
-    public function undo(Innings $innings, ScoringService $scoringService): RedirectResponse
+    public function undo(Request $request, Innings $innings, ScoringService $scoringService): RedirectResponse
     {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+
         $scoringService->undoLast($innings);
 
         return redirect("/innings/{$innings->id}/score");
@@ -230,8 +242,10 @@ class ScoringController extends Controller
     /**
      * Mark an innings as complete.
      */
-    public function complete(Innings $innings): RedirectResponse
+    public function complete(Request $request, Innings $innings): RedirectResponse
     {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+
         $innings->completed_at = now();
         $innings->save();
 
@@ -241,8 +255,11 @@ class ScoringController extends Controller
     /**
      * Reopen a completed innings.
      */
-    public function reopen(Innings $innings): RedirectResponse
+    public function reopen(Request $request, Innings $innings): RedirectResponse
     {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+        Gate::authorize('reopen-innings');
+
         $innings->completed_at = null;
         $innings->save();
 
