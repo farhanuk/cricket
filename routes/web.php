@@ -6,6 +6,7 @@ use App\Http\Controllers\FixtureController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\ScoringController;
+use App\Http\Controllers\SeasonController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TeamPlayerController;
@@ -36,6 +37,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('fixtures', [FixtureController::class, 'index'])->name('fixtures.index');
     Route::get('fixtures/create', [FixtureController::class, 'create'])->name('fixtures.create');
     Route::post('fixtures', [FixtureController::class, 'store'])->name('fixtures.store');
+    Route::get('fixtures/{fixture}/edit', [FixtureController::class, 'edit'])->name('fixtures.edit');
+    Route::put('fixtures/{fixture}', [FixtureController::class, 'update'])->name('fixtures.update');
     Route::delete('fixtures/{fixture}', [FixtureController::class, 'destroy'])->name('fixtures.destroy');
     Route::get('fixtures/{fixture}/selection', [FixtureController::class, 'selection'])->name('fixtures.selection');
     Route::post('fixtures/{fixture}/selection', [FixtureController::class, 'storeSelection'])->name('fixtures.selection.store');
@@ -52,12 +55,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('innings/{innings}/complete', [ScoringController::class, 'complete'])->name('scoring.complete');
     Route::post('innings/{innings}/reopen', [ScoringController::class, 'reopen'])->name('scoring.reopen');
 
-    Route::middleware('super_admin')->prefix('admin')->group(function () {
-        Route::get('users', [UserController::class, 'index'])->name('admin.users.index');
-        Route::post('users', [UserController::class, 'store'])->name('admin.users.store');
-        Route::put('users/{user}', [UserController::class, 'update'])->name('admin.users.update');
-        Route::post('users/{user}/assign', [UserController::class, 'assign'])->name('admin.users.assign');
-        Route::delete('users/{user}/seasons/{season}', [UserController::class, 'unassign'])->name('admin.users.unassign');
+    Route::middleware('super_admin')->group(function () {
+        Route::get('seasons', [SeasonController::class, 'index'])->name('seasons.index');
+        Route::post('seasons', [SeasonController::class, 'store'])->name('seasons.store');
+        Route::put('seasons/{season}', [SeasonController::class, 'update'])->name('seasons.update');
+        Route::delete('seasons/{season}', [SeasonController::class, 'destroy'])->name('seasons.destroy');
+
+        Route::prefix('admin')->group(function () {
+            Route::get('users', [UserController::class, 'index'])->name('admin.users.index');
+            Route::post('users', [UserController::class, 'store'])->name('admin.users.store');
+            Route::put('users/{user}', [UserController::class, 'update'])->name('admin.users.update');
+            Route::post('users/{user}/assign', [UserController::class, 'assign'])->name('admin.users.assign');
+            Route::delete('users/{user}/seasons/{season}', [UserController::class, 'unassign'])->name('admin.users.unassign');
+        });
     });
 });
 

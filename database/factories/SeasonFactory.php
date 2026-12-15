@@ -21,6 +21,8 @@ class SeasonFactory extends Factory
         return [
             'team_id' => Team::factory(),
             'name' => fake()->year().' Season',
+            'starts_on' => null,
+            'ends_on' => null,
         ];
     }
 }

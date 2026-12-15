@@ -6,10 +6,31 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 
-export default function FixturesCreate() {
+type SeasonOption = {
+    id: number;
+    name: string;
+};
+
+type PageProps = {
+    seasons: SeasonOption[];
+    defaultSeasonId: number | null;
+};
+
+export default function FixturesCreate({
+    seasons,
+    defaultSeasonId,
+}: PageProps) {
     const form = useForm({
+        season_id: defaultSeasonId ? String(defaultSeasonId) : '',
         opponent: '',
         played_at: '',
         venue: '',
@@ -22,6 +43,7 @@ export default function FixturesCreate() {
 
         form.transform((data) => ({
             ...data,
+            season_id: data.season_id ? Number(data.season_id) : null,
             played_at: data.played_at || null,
             venue: data.venue || null,
         }));
@@ -37,6 +59,31 @@ export default function FixturesCreate() {
                 <Heading title="New fixture" />
 
                 <form onSubmit={submit} className="max-w-xl space-y-6">
+                    <div className="grid gap-2">
+                        <Label htmlFor="season_id">Season</Label>
+                        <Select
+                            value={form.data.season_id || undefined}
+                            onValueChange={(value) =>
+                                form.setData('season_id', value)
+                            }
+                        >
+                            <SelectTrigger id="season_id" className="w-full">
+                                <SelectValue placeholder="Select a season" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {seasons.map((season) => (
+                                    <SelectItem
+                                        key={season.id}
+                                        value={String(season.id)}
+                                    >
+                                        {season.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={form.errors.season_id} />
+                    </div>
+
                     <div className="grid gap-2">
                         <Label htmlFor="opponent">Opponent</Label>
                         <Input
@@ -116,7 +163,10 @@ export default function FixturesCreate() {
                     </div>
 
                     <div className="flex items-center gap-4">
-                        <Button type="submit" disabled={form.processing}>
+                        <Button
+                            type="submit"
+                            disabled={form.processing || seasons.length === 0}
+                        >
                             {form.processing && <Spinner />}
                             Create fixture
                         </Button>

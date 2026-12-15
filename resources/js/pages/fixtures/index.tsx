@@ -17,6 +17,7 @@ type Fixture = {
     id: number;
     opponent: string;
     played_at: string | null;
+    season?: { id: number; name: string } | null;
 };
 
 type PageProps = {
@@ -120,7 +121,11 @@ export default function FixturesIndex({ fixtures }: PageProps) {
                                     <TableRow>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Opponent</TableHead>
+                                        <TableHead>Season</TableHead>
                                         <TableHead>Status</TableHead>
+                                        <TableHead className="text-right">
+                                            Actions
+                                        </TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -143,9 +148,28 @@ export default function FixturesIndex({ fixtures }: PageProps) {
                                                 {fixture.opponent}
                                             </TableCell>
                                             <TableCell>
+                                                {fixture.season?.name ?? '—'}
+                                            </TableCell>
+                                            <TableCell>
                                                 <FixtureStatusBadge
                                                     playedAt={fixture.played_at}
                                                 />
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    asChild
+                                                    onClick={(event) =>
+                                                        event.stopPropagation()
+                                                    }
+                                                >
+                                                    <Link
+                                                        href={`/fixtures/${fixture.id}/edit`}
+                                                    >
+                                                        Edit
+                                                    </Link>
+                                                </Button>
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -155,26 +179,49 @@ export default function FixturesIndex({ fixtures }: PageProps) {
 
                         <div className="space-y-3 sm:hidden">
                             {fixtures.map((fixture) => (
-                                <Link
+                                <div
                                     key={fixture.id}
-                                    href={`/fixtures/${fixture.id}/match`}
-                                    className="border-sidebar-border/70 dark:border-sidebar-border hover:bg-muted/50 block rounded-xl border p-4 transition-colors"
+                                    className="border-sidebar-border/70 dark:border-sidebar-border overflow-hidden rounded-xl border"
                                 >
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0 flex-1">
-                                            <p className="truncate text-base font-semibold">
-                                                {fixture.opponent}
-                                            </p>
-                                            <FixtureDate
+                                    <Link
+                                        href={`/fixtures/${fixture.id}/match`}
+                                        className="hover:bg-muted/50 block p-4 transition-colors"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-base font-semibold">
+                                                    {fixture.opponent}
+                                                </p>
+                                                <FixtureDate
+                                                    playedAt={fixture.played_at}
+                                                    className="mt-1 block text-sm"
+                                                />
+                                                {fixture.season?.name && (
+                                                    <p className="text-muted-foreground mt-1 text-sm">
+                                                        {fixture.season.name}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <FixtureStatusBadge
                                                 playedAt={fixture.played_at}
-                                                className="mt-1 block text-sm"
                                             />
                                         </div>
-                                        <FixtureStatusBadge
-                                            playedAt={fixture.played_at}
-                                        />
+                                    </Link>
+                                    <div className="border-t px-4 py-3">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="w-full"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={`/fixtures/${fixture.id}/edit`}
+                                            >
+                                                Edit fixture
+                                            </Link>
+                                        </Button>
                                     </div>
-                                </Link>
+                                </div>
                             ))}
                         </div>
                     </>

@@ -3,6 +3,7 @@ import {
     BarChart3,
     BookOpen,
     Calendar,
+    CalendarRange,
     FolderGit2,
     LayoutGrid,
     Shield,
@@ -75,6 +76,11 @@ export function AppSidebar() {
         auth.user?.role === 'super_admin'
             ? [
                   ...mainNavItems,
+                  {
+                      title: 'Seasons',
+                      href: '/seasons',
+                      icon: CalendarRange,
+                  },
                   {
                       title: 'Users',
                       href: '/admin/users',

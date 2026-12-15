@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreFixtureRequest extends FormRequest
 {
@@ -15,6 +16,7 @@ class StoreFixtureRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'season_id' => ['required', 'integer', Rule::exists('seasons', 'id')],
             'opponent' => ['required', 'string', 'max:255'],
             'played_at' => ['nullable', 'date'],
             'venue' => ['nullable', 'string', 'max:255'],

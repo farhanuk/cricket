@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreFixtureRequest;
+use App\Http\Requests\UpdateFixtureRequest;
 use App\Models\Fixture;
 use App\Models\Player;
 use App\Models\Season;
@@ -21,7 +22,8 @@ class FixtureController extends Controller
     public function index(): Response
     {
         return Inertia::render('fixtures/index', [
-            'fixtures' => Fixture::with('season')
+            'fixtures' => Fixture::query()
+                ->with('season:id,name')
                 ->orderByRaw('played_at IS NULL, played_at DESC')
                 ->get(),
         ]);
@@ -32,7 +34,12 @@ class FixtureController extends Controller
      */
     public function create(): Response
     {
-        return Inertia::render('fixtures/create');
+        $seasons = $this->seasonOptions();
+
+        return Inertia::render('fixtures/create', [
+            'seasons' => $seasons,
+            'defaultSeasonId' => $seasons->first()?->id,
+        ]);
     }
 
     /**
@@ -40,20 +47,55 @@ class FixtureController extends Controller
      */
     public function store(StoreFixtureRequest $request): RedirectResponse
     {
-        $primaryTeam = Team::primary();
-        $season = ($primaryTeam !== null
-            ? Season::query()->where('team_id', $primaryTeam->id)->latest()->first()
-            : null) ?? Season::query()->latest()->firstOrFail();
-
         Fixture::create([
             ...$request->validated(),
-            'season_id' => $season->id,
             'status' => 'scheduled',
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Fixture created.')]);
 
         return redirect()->route('fixtures.index');
+    }
+
+    /**
+     * Show the form for editing a fixture.
+     */
+    public function edit(Fixture $fixture): Response
+    {
+        return Inertia::render('fixtures/edit', [
+            'fixture' => [
+                'id' => $fixture->id,
+                'season_id' => $fixture->season_id,
+                'opponent' => $fixture->opponent,
+                'played_at' => $fixture->played_at?->toDateString(),
+                'venue' => $fixture->venue,
+                'overs' => $fixture->overs,
+                'balls_per_over' => $fixture->balls_per_over,
+            ],
+            'seasons' => $this->seasonOptions(),
+        ]);
+    }
+
+    /**
+     * Update the given fixture.
+     */
+    public function update(UpdateFixtureRequest $request, Fixture $fixture): RedirectResponse
+    {
+        $fixture->update($request->validated());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Fixture updated.')]);
+
+        return redirect()->route('fixtures.index');
+    }
+
+    /**
+     * @return \Illuminate\Database\Eloquent\Collection<int, Season>
+     */
+    protected function seasonOptions()
+    {
+        return Season::query()
+            ->orderByDesc('id')
+            ->get(['id', 'name']);
     }
 
     /**
