@@ -20,12 +20,10 @@ function createScopedSeasons(): array
     $seasonB = Season::factory()->for($team)->create(['name' => 'Season B']);
 
     $fixtureA = Fixture::factory()->for($seasonA)->create([
-        'opponent' => 'Side A',
         'home_team_id' => $team->id,
         'away_team_id' => $awayA->id,
     ]);
     $fixtureB = Fixture::factory()->for($seasonB)->create([
-        'opponent' => 'Side B',
         'home_team_id' => $team->id,
         'away_team_id' => $awayB->id,
     ]);

@@ -247,15 +247,22 @@ class ScoringService
 
     /**
      * @return array{
-     *     status: 'ours_win'|'opposition_win'|'tie',
+     *     status: 'home_win'|'away_win'|'tie',
      *     margin: int,
-     *     our_total: int,
-     *     opp_total: int
+     *     home_total: int,
+     *     away_total: int,
+     *     home_name: string,
+     *     away_name: string,
+     *     winner_name: string|null
      * }
      */
     public function result(Fixture $fixture): array
     {
-        $fixture->load(['innings' => fn ($query) => $query->orderBy('sequence'), 'season']);
+        $fixture->load([
+            'innings' => fn ($query) => $query->orderBy('sequence'),
+            'homeTeam',
+            'awayTeam',
+        ]);
 
         $innings = $fixture->innings;
 
@@ -269,43 +276,58 @@ class ScoringService
             }
         }
 
-        if ($fixture->season === null) {
-            throw new RuntimeException('Fixture season is required to calculate a result.');
+        $homeId = $fixture->home_team_id;
+        $awayId = $fixture->away_team_id;
+
+        if ($homeId === null || $awayId === null) {
+            throw new RuntimeException('Home and away teams are required to calculate a result.');
         }
 
-        $ourInnings = $innings->first(fn (Innings $entry) => $entry->isOurs());
-        $oppInnings = $innings->first(fn (Innings $entry) => ! $entry->isOurs());
+        $totals = [];
 
-        if ($ourInnings === null || $oppInnings === null) {
-            throw new RuntimeException('Could not identify our and opposition innings.');
+        foreach ($innings as $inningsEntry) {
+            $battingId = $inningsEntry->batting_team_id ?? $awayId;
+            $totals[$battingId] = ($totals[$battingId] ?? 0)
+                + (int) $inningsEntry->deliveries()->sum('runs');
         }
 
-        $ourTotal = (int) $ourInnings->deliveries()->sum('runs');
-        $oppTotal = (int) $oppInnings->deliveries()->sum('runs');
+        $homeTotal = $totals[$homeId] ?? 0;
+        $awayTotal = $totals[$awayId] ?? 0;
+        $homeName = $fixture->homeTeam?->name ?? 'TBC';
+        $awayName = $fixture->awayTeam?->name ?? 'TBC';
 
-        if ($ourTotal > $oppTotal) {
+        if ($homeTotal > $awayTotal) {
             return [
-                'status' => 'ours_win',
-                'margin' => $ourTotal - $oppTotal,
-                'our_total' => $ourTotal,
-                'opp_total' => $oppTotal,
+                'status' => 'home_win',
+                'margin' => $homeTotal - $awayTotal,
+                'home_total' => $homeTotal,
+                'away_total' => $awayTotal,
+                'home_name' => $homeName,
+                'away_name' => $awayName,
+                'winner_name' => $homeName,
             ];
         }
 
-        if ($oppTotal > $ourTotal) {
+        if ($awayTotal > $homeTotal) {
             return [
-                'status' => 'opposition_win',
-                'margin' => $oppTotal - $ourTotal,
-                'our_total' => $ourTotal,
-                'opp_total' => $oppTotal,
+                'status' => 'away_win',
+                'margin' => $awayTotal - $homeTotal,
+                'home_total' => $homeTotal,
+                'away_total' => $awayTotal,
+                'home_name' => $homeName,
+                'away_name' => $awayName,
+                'winner_name' => $awayName,
             ];
         }
 
         return [
             'status' => 'tie',
             'margin' => 0,
-            'our_total' => $ourTotal,
-            'opp_total' => $oppTotal,
+            'home_total' => $homeTotal,
+            'away_total' => $awayTotal,
+            'home_name' => $homeName,
+            'away_name' => $awayName,
+            'winner_name' => null,
         ];
     }
 

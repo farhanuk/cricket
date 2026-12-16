@@ -10,8 +10,8 @@ uses(RefreshDatabase::class);
 
 it('requires home and away teams that differ when creating a fixture', function () {
     $admin = User::factory()->superAdmin()->create();
-    $home = Team::factory()->create(['name' => 'Drive to Survive']);
-    $away = Team::factory()->create(['name' => 'Howzat']);
+    $home = Team::factory()->create(['name' => 'Alpha CC']);
+    $away = Team::factory()->create(['name' => 'Bravo CC']);
     $season = Season::factory()->for($home)->create();
 
     $this->actingAs($admin)
@@ -22,7 +22,7 @@ it('requires home and away teams that differ when creating a fixture', function 
             'overs' => 12,
             'balls_per_over' => 6,
         ])
-        ->assertSessionHasErrors(['home_team_id', 'away_team_id']);
+        ->assertSessionHasErrors(['home_team_id']);
 
     $this->actingAs($admin)
         ->post(route('fixtures.store'), [
@@ -53,21 +53,18 @@ it('requires home and away teams that differ when creating a fixture', function 
     expect($fixture)->not->toBeNull()
         ->and($fixture->home_team_id)->toBe($home->id)
         ->and($fixture->away_team_id)->toBe($away->id)
-        ->and($fixture->opponent)->toBe('Howzat')
-        ->and($fixture->is_placeholder_opponent)->toBeFalse()
-        ->and($fixture->matchLabel())->toBe('Drive to Survive vs Howzat');
+        ->and($fixture->matchLabel())->toBe('Alpha CC vs Bravo CC');
 });
 
-it('allows a placeholder fixture without an away team and persists home_team_id', function () {
+it('allows a fixture without an away team and shows TBC in the match label', function () {
     $admin = User::factory()->superAdmin()->create();
-    $home = Team::factory()->create(['name' => 'Drive to Survive']);
+    $home = Team::factory()->create(['name' => 'Alpha CC']);
     $season = Season::factory()->for($home)->create();
 
     $this->actingAs($admin)
         ->post(route('fixtures.store'), [
             'season_id' => $season->id,
             'home_team_id' => $home->id,
-            'is_placeholder_opponent' => true,
             'played_at' => '2026-04-01',
             'venue' => 'Nets',
             'overs' => 12,
@@ -81,23 +78,19 @@ it('allows a placeholder fixture without an away team and persists home_team_id'
     expect($fixture)->not->toBeNull()
         ->and($fixture->home_team_id)->toBe($home->id)
         ->and($fixture->away_team_id)->toBeNull()
-        ->and($fixture->is_placeholder_opponent)->toBeTrue()
-        ->and($fixture->opponent)->toBe('Placeholder')
-        ->and($fixture->matchLabel())->toBe('Drive to Survive vs TBC');
+        ->and($fixture->matchLabel())->toBe('Alpha CC vs TBC');
 });
 
 it('persists both team ids when updating a fixture', function () {
     $admin = User::factory()->superAdmin()->create();
-    $home = Team::factory()->create(['name' => 'Drive to Survive']);
-    $away = Team::factory()->create(['name' => 'Howzat']);
-    $newAway = Team::factory()->create(['name' => 'Northbridge']);
+    $home = Team::factory()->create(['name' => 'Alpha CC']);
+    $away = Team::factory()->create(['name' => 'Bravo CC']);
+    $newAway = Team::factory()->create(['name' => 'Charlie CC']);
     $season = Season::factory()->for($home)->create();
 
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $home->id,
         'away_team_id' => $away->id,
-        'opponent' => 'Howzat',
-        'is_placeholder_opponent' => false,
     ]);
 
     $this->actingAs($admin)
@@ -116,5 +109,5 @@ it('persists both team ids when updating a fixture', function () {
 
     expect($fixture->home_team_id)->toBe($home->id)
         ->and($fixture->away_team_id)->toBe($newAway->id)
-        ->and($fixture->opponent)->toBe('Northbridge');
+        ->and($fixture->matchLabel())->toBe('Alpha CC vs Charlie CC');
 });

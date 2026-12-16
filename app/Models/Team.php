@@ -148,12 +148,39 @@ class Team extends Model
             $label = 'Guest';
         }
 
+        $reusable = $this->findReusableGuest($label);
+
+        if ($reusable !== null) {
+            if ($reusable->name !== $label) {
+                $reusable->update(['name' => $label]);
+            }
+
+            return $reusable;
+        }
+
         return $this->players()->create([
             'name' => $label,
             'squad_number' => null,
             'active' => true,
             'is_guest' => true,
         ]);
+    }
+
+    protected function findReusableGuest(string $label): ?Player
+    {
+        $base = $this->players()
+            ->where('is_guest', true)
+            ->withoutDeliveryReferences();
+
+        if ($label !== 'Guest') {
+            $byName = (clone $base)->where('name', $label)->first();
+
+            if ($byName !== null) {
+                return $byName;
+            }
+        }
+
+        return $base->orderBy('id')->first();
     }
 
     /**

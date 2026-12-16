@@ -42,7 +42,6 @@ class FixtureController extends Controller
             'played_at' => $fixture->played_at,
             'season' => $fixture->season?->only(['id', 'name']),
             'match_label' => $fixture->matchLabel(),
-            'is_placeholder_opponent' => $fixture->is_placeholder_opponent,
         ]);
 
         return Inertia::render('fixtures/index', [
@@ -102,7 +101,6 @@ class FixtureController extends Controller
                 'season_id' => $fixture->season_id,
                 'home_team_id' => $fixture->home_team_id,
                 'away_team_id' => $fixture->away_team_id,
-                'is_placeholder_opponent' => $fixture->is_placeholder_opponent,
                 'played_at' => $fixture->played_at?->toDateString(),
                 'venue' => $fixture->venue,
                 'overs' => $fixture->overs,

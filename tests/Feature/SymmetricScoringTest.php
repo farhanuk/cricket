@@ -34,7 +34,6 @@ function createSymmetricMatchSetup(bool $awayHasRoster = true): array
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $team->id,
         'away_team_id' => $away->id,
-        'opponent' => 'Away XI',
         'first_innings_team_id' => $team->id,
         'overs' => 12,
         'balls_per_over' => 6,
@@ -212,7 +211,6 @@ it('renders a legacy team-total opposition innings without error', function () {
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $team->id,
         'away_team_id' => null,
-        'opponent' => 'Old Opp',
         'overs' => 12,
         'balls_per_over' => 6,
     ]);

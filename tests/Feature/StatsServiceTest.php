@@ -372,7 +372,6 @@ test('legacy fixtures with a null away team do not break standings or leaderboar
     $legacy = Fixture::factory()->for($season)->create([
         'home_team_id' => $team->id,
         'away_team_id' => null,
-        'is_placeholder_opponent' => false,
         'overs' => 12,
         'balls_per_over' => 6,
     ]);

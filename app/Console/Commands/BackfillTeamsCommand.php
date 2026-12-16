@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Fixture;
 use App\Models\Player;
 use App\Models\Team;
 use App\Models\User;
@@ -193,53 +192,9 @@ class BackfillTeamsCommand extends Command
         // Ensure the primary team name is counted as known even during a dry run where it doesn't exist yet.
         $existingLowerNames[mb_strtolower(self::PRIMARY_TEAM_NAME)] = true;
 
-        $opponents = Fixture::query()
-            ->whereNotNull('opponent')
-            ->distinct()
-            ->orderBy('opponent')
-            ->pluck('opponent')
-            ->map(fn (string $name) => trim($name))
-            ->filter(fn (string $name) => $name !== '')
-            ->values();
+        $this->line('[Opponents] Skipped (away teams are set on fixtures directly).');
 
-        $created = 0;
-        $skipped = 0;
-        $seenInRun = [];
-
-        foreach ($opponents as $opponentName) {
-            $lower = mb_strtolower($opponentName);
-
-            if (isset($seenInRun[$lower])) {
-                continue;
-            }
-            $seenInRun[$lower] = true;
-
-            if (isset($existingLowerNames[$lower])) {
-                $this->line("[Opponents] Skipped \"{$opponentName}\" (team already exists).");
-                $skipped++;
-
-                continue;
-            }
-
-            if ($dryRun) {
-                $this->line("[Opponents] Would create team \"{$opponentName}\".");
-            } else {
-                Team::create([
-                    'name' => $opponentName,
-                    'is_primary' => false,
-                ]);
-                $this->line("[Opponents] Created team \"{$opponentName}\".");
-            }
-
-            $existingLowerNames[$lower] = true;
-            $created++;
-        }
-
-        if ($opponents->isEmpty()) {
-            $this->line('[Opponents] No opponent names found on fixtures.');
-        }
-
-        return ['created' => $created, 'skipped' => $skipped];
+        return ['created' => 0, 'skipped' => 0];
     }
 
     /**

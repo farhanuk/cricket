@@ -85,21 +85,14 @@ type PageProps = {
     innings: {
         id: number;
         batting_team_id: number | null;
-        batting_side: string;
         sequence: number;
     };
     fixture: {
         id: number;
-        opponent: string;
         match_label: string;
         overs: number;
         balls_per_over: number;
     };
-    team: {
-        id: number;
-        name: string;
-    };
-    isOurs: boolean;
     battingSideName: string;
     bowlingSideName: string;
     battingPlayers: Player[];

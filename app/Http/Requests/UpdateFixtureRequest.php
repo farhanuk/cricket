@@ -26,11 +26,6 @@ class UpdateFixtureRequest extends FormRequest
         ];
     }
 
-    protected function prepareForValidation(): void
-    {
-        $this->prepareFixtureTeamValidation();
-    }
-
     /**
      * @return array<string, mixed>
      */

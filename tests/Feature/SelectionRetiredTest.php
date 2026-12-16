@@ -37,7 +37,6 @@ it('starts scoring and serves the full team roster without a prior selection', f
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $team->id,
         'away_team_id' => $away->id,
-        'opponent' => 'Away XI',
         'overs' => 12,
         'balls_per_over' => 6,
     ]);
@@ -60,7 +59,7 @@ it('starts scoring and serves the full team roster without a prior selection', f
             ->missing('selected_players_count'));
 
     $this->actingAs($user)
-        ->post("/fixtures/{$fixture->id}/score", ['bats_first' => 'us'])
+        ->post("/fixtures/{$fixture->id}/score", ['bats_first_team_id' => $team->id])
         ->assertRedirect();
 
     $innings = $fixture->fresh()->innings()->orderBy('sequence')->firstOrFail();

@@ -28,8 +28,6 @@ class MatchController extends Controller
             'innings.battingTeam:id,name',
         ]);
 
-        $team = $fixture->season->team;
-
         $inningsSummaries = $fixture->innings->map(function ($innings) use ($fixture, $scoringService) {
             $state = $scoringService->state($innings);
 
@@ -37,7 +35,6 @@ class MatchController extends Controller
                 'id' => $innings->id,
                 'sequence' => $innings->sequence,
                 'batting_team_id' => $innings->batting_team_id,
-                'is_ours' => $innings->isOurs(),
                 'batting_side_name' => $fixture->battingSideName($innings),
                 'total_runs' => $state['total_runs'],
                 'wickets' => $state['wickets'],
@@ -58,14 +55,22 @@ class MatchController extends Controller
             'fixture' => [
                 ...$fixture->only([
                     'id',
-                    'opponent',
                     'overs',
                     'balls_per_over',
                     'first_innings_team_id',
+                    'home_team_id',
+                    'away_team_id',
                 ]),
                 'match_label' => $fixture->matchLabel(),
+                'home_team' => [
+                    'id' => $fixture->home_team_id,
+                    'name' => $fixture->homeTeam?->name ?? 'TBC',
+                ],
+                'away_team' => [
+                    'id' => $fixture->away_team_id,
+                    'name' => $fixture->awayTeam?->name ?? 'TBC',
+                ],
             ],
-            'team' => $team->only(['id', 'name']),
             'innings' => $inningsSummaries,
             'result' => $result,
             'match_started' => $fixture->innings()->exists(),
@@ -86,8 +91,6 @@ class MatchController extends Controller
             'innings' => fn ($query) => $query->orderBy('sequence'),
             'innings.battingTeam:id,name',
         ]);
-
-        $team = $fixture->season->team;
 
         $inningsCards = $fixture->innings->map(function ($innings) use ($fixture, $scoringService, $statsService) {
             $state = $scoringService->state($innings);
@@ -124,13 +127,19 @@ class MatchController extends Controller
             'fixture' => [
                 ...$fixture->only([
                     'id',
-                    'opponent',
                     'played_at',
                     'venue',
                 ]),
                 'match_label' => $fixture->matchLabel(),
+                'home_team' => [
+                    'id' => $fixture->home_team_id,
+                    'name' => $fixture->homeTeam?->name ?? 'TBC',
+                ],
+                'away_team' => [
+                    'id' => $fixture->away_team_id,
+                    'name' => $fixture->awayTeam?->name ?? 'TBC',
+                ],
             ],
-            'team' => $team->only(['id', 'name']),
             'innings' => $inningsCards,
             'result' => $result,
             'matchComplete' => $matchComplete,

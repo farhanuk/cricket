@@ -21,7 +21,6 @@ it('backfills legacy null opposition innings onto the away team and sets bats-fi
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $home->id,
         'away_team_id' => $away->id,
-        'opponent' => 'Howzat',
         'first_innings_team_id' => $home->id,
         'overs' => 12,
         'balls_per_over' => 6,
@@ -97,7 +96,6 @@ it('renders scorecard for a tracked innings and a legacy null-striker innings', 
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $home->id,
         'away_team_id' => $away->id,
-        'opponent' => 'Howzat',
         'first_innings_team_id' => $home->id,
         'overs' => 12,
         'balls_per_over' => 6,

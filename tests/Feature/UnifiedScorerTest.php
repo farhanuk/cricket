@@ -20,7 +20,6 @@ it('enables both innings score actions and has no selection route or link on the
     $fixture = Fixture::factory()->for($season)->create([
         'home_team_id' => $team->id,
         'away_team_id' => $away->id,
-        'opponent' => 'Away XI',
         'first_innings_team_id' => $team->id,
         'overs' => 12,
         'balls_per_over' => 6,

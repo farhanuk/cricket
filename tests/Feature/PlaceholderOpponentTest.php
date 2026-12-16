@@ -13,57 +13,57 @@ uses(RefreshDatabase::class);
 
 function createCompletedRecordFixture(
     Fixture $fixture,
-    Team $team,
-    int $ourTotal,
-    int $oppTotal,
+    Team $home,
+    int $homeTotal,
+    int $awayTotal,
 ): void {
     $scoring = app(ScoringService::class);
 
     $away = $fixture->awayTeam
         ?? Team::query()->find($fixture->away_team_id)
-        ?? Team::factory()->create(['name' => $fixture->opponent ?: 'Opposition']);
+        ?? Team::factory()->create(['name' => 'Opposition']);
 
     $fixture->update([
-        'first_innings_team_id' => $team->id,
-        'home_team_id' => $fixture->home_team_id ?? $team->id,
+        'first_innings_team_id' => $home->id,
+        'home_team_id' => $fixture->home_team_id ?? $home->id,
         'away_team_id' => $fixture->away_team_id ?? $away->id,
     ]);
 
-    $ourInnings = Innings::factory()->for($fixture)->create([
-        'batting_team_id' => $team->id,
+    $homeInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $home->id,
         'sequence' => 1,
     ]);
 
-    $oppInnings = Innings::factory()->for($fixture)->create([
+    $awayInnings = Innings::factory()->for($fixture)->create([
         'batting_team_id' => $fixture->fresh()->away_team_id,
         'sequence' => 2,
     ]);
 
-    $scoring->record($ourInnings, ['striker_id' => null, 'runs' => $ourTotal]);
-    $scoring->record($oppInnings, ['bowler_id' => null, 'runs' => $oppTotal]);
+    $scoring->record($homeInnings, ['striker_id' => null, 'runs' => $homeTotal]);
+    $scoring->record($awayInnings, ['bowler_id' => null, 'runs' => $awayTotal]);
 
-    $ourInnings->update(['completed_at' => now()]);
-    $oppInnings->update(['completed_at' => now()]);
+    $homeInnings->update(['completed_at' => now()]);
+    $awayInnings->update(['completed_at' => now()]);
 }
 
-it('excludes placeholder opponent fixtures from season standings', function () {
+it('excludes fixtures without an away team from season standings', function () {
     $team = Team::factory()->create();
     $season = Season::factory()->for($team)->create();
 
     $counted = Fixture::factory()->for($season)->create([
-        'opponent' => 'Rivals CC',
-        'is_placeholder_opponent' => false,
+        'home_team_id' => $team->id,
+        'away_team_id' => Team::factory()->create(['name' => 'Rivals CC'])->id,
         'overs' => 12,
         'balls_per_over' => 6,
     ]);
 
-    $placeholder = Fixture::factory()->for($season)->placeholderOpponent()->create([
+    $noAway = Fixture::factory()->for($season)->withoutAwayTeam()->create([
+        'home_team_id' => $team->id,
         'overs' => 12,
         'balls_per_over' => 6,
     ]);
 
     createCompletedRecordFixture($counted, $team, 120, 100);
-    createCompletedRecordFixture($placeholder, $team, 150, 80);
 
     expect(app(StatsService::class)->teamRecord($season))->toBe([
         'played' => 1,
@@ -73,7 +73,7 @@ it('excludes placeholder opponent fixtures from season standings', function () {
     ]);
 });
 
-it('allows creating a placeholder fixture without a real opponent', function () {
+it('allows creating a fixture without an away team', function () {
     $admin = User::factory()->superAdmin()->create();
     $season = Season::factory()->create();
 
@@ -81,7 +81,6 @@ it('allows creating a placeholder fixture without a real opponent', function () 
         ->post(route('fixtures.store'), [
             'season_id' => $season->id,
             'home_team_id' => $season->team_id,
-            'is_placeholder_opponent' => true,
             'played_at' => '2026-04-01',
             'venue' => 'Nets',
             'overs' => 12,
@@ -92,8 +91,7 @@ it('allows creating a placeholder fixture without a real opponent', function () 
     $fixture = Fixture::query()->where('season_id', $season->id)->first();
 
     expect($fixture)->not->toBeNull()
-        ->and($fixture->is_placeholder_opponent)->toBeTrue()
         ->and($fixture->home_team_id)->toBe($season->team_id)
         ->and($fixture->away_team_id)->toBeNull()
-        ->and($fixture->opponent)->toBe('Placeholder');
+        ->and($fixture->matchLabel())->toBe($season->team->name.' vs TBC');
 });

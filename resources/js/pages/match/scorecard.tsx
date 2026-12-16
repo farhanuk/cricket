@@ -12,17 +12,13 @@ import {
     TableRow,
 } from '@/components/ui/table';
 
-type Team = {
-    id: number;
-    name: string;
-};
-
 type Fixture = {
     id: number;
-    opponent: string;
     match_label: string;
     played_at: string | null;
     venue: string | null;
+    home_team: { id: number | null; name: string };
+    away_team: { id: number | null; name: string };
 };
 
 type BattingRow = {
@@ -58,15 +54,17 @@ type InningsCard = {
 };
 
 type MatchResult = {
-    status: 'ours_win' | 'opposition_win' | 'tie';
+    status: 'home_win' | 'away_win' | 'tie';
     margin: number;
-    our_total: number;
-    opp_total: number;
+    home_total: number;
+    away_total: number;
+    home_name: string;
+    away_name: string;
+    winner_name: string | null;
 };
 
 type PageProps = {
     fixture: Fixture;
-    team: Team;
     innings: InningsCard[];
     result: MatchResult | null;
     matchComplete: boolean;
@@ -84,20 +82,12 @@ function formatDate(value: string | null): string {
     });
 }
 
-function resultHeadline(
-    result: MatchResult,
-    teamName: string,
-    opponent: string,
-): string {
-    if (result.status === 'ours_win') {
-        return `${teamName} won by ${result.margin} runs`;
+function resultHeadline(result: MatchResult): string {
+    if (result.status === 'tie') {
+        return 'Match tied';
     }
 
-    if (result.status === 'opposition_win') {
-        return `${opponent} won by ${result.margin} runs`;
-    }
-
-    return 'Match tied';
+    return `${result.winner_name} won by ${result.margin} runs`;
 }
 
 function BattingTable({
@@ -229,7 +219,6 @@ function BowlingTable({ rows }: { rows: BowlingRow[] }) {
 
 export default function MatchScorecard({
     fixture,
-    team,
     innings,
     result,
     matchComplete,
@@ -254,15 +243,11 @@ export default function MatchScorecard({
                 {matchComplete && result ? (
                     <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-4 text-center">
                         <p className="text-lg font-semibold text-green-700 dark:text-green-300">
-                            {resultHeadline(
-                                result,
-                                team.name,
-                                fixture.opponent,
-                            )}
+                            {resultHeadline(result)}
                         </p>
                         <p className="text-muted-foreground mt-1 text-sm">
-                            {team.name} {result.our_total} — {fixture.opponent}{' '}
-                            {result.opp_total}
+                            {result.home_name} {result.home_total} —{' '}
+                            {result.away_name} {result.away_total}
                         </p>
                     </div>
                 ) : (

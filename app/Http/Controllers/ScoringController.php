@@ -31,35 +31,33 @@ class ScoringController extends Controller
         $fixture->load('season');
 
         if ($fixture->innings()->doesntExist()) {
-            $validated = $request->validate([
-                'bats_first' => ['required', Rule::in(['us', 'them'])],
-            ]);
+            $fixture->loadMissing(['homeTeam', 'awayTeam']);
 
             $homeTeamId = $fixture->home_team_id ?? $fixture->season->team_id;
             $awayTeamId = $fixture->away_team_id;
-            // Scoring UI still sends us/them relative to the season team.
-            $usTeamId = $fixture->season->team_id ?? $homeTeamId;
-            $themTeamId = $awayTeamId;
 
-            if ($themTeamId === null && $homeTeamId !== null && $homeTeamId !== $usTeamId) {
-                $themTeamId = $homeTeamId;
+            $validated = $request->validate([
+                'bats_first_team_id' => ['required', 'integer', Rule::exists('teams', 'id')],
+            ]);
+
+            $batsFirstTeamId = (int) $validated['bats_first_team_id'];
+            $allowedBatFirst = array_values(array_filter([$homeTeamId, $awayTeamId]));
+
+            if (! in_array($batsFirstTeamId, $allowedBatFirst, true)) {
+                throw ValidationException::withMessages([
+                    'bats_first_team_id' => __('Pick which team bats first.'),
+                ]);
             }
 
-            if ($validated['bats_first'] === 'us') {
-                $firstTeamId = $usTeamId;
-                $secondTeamId = $themTeamId;
-            } else {
-                $firstTeamId = $themTeamId;
-                $secondTeamId = $usTeamId;
-            }
+            $secondTeamId = $batsFirstTeamId === $homeTeamId ? $awayTeamId : $homeTeamId;
 
             $fixture->update([
-                'first_innings_team_id' => $firstTeamId,
+                'first_innings_team_id' => $batsFirstTeamId,
             ]);
 
             Innings::create([
                 'fixture_id' => $fixture->id,
-                'batting_team_id' => $firstTeamId,
+                'batting_team_id' => $batsFirstTeamId,
                 'sequence' => 1,
             ]);
 
@@ -166,20 +164,16 @@ class ScoringController extends Controller
             'innings' => [
                 'id' => $innings->id,
                 'batting_team_id' => $innings->batting_team_id,
-                'batting_side' => $innings->isOurs() ? 'us' : 'them',
                 'sequence' => $innings->sequence,
             ],
             'fixture' => [
                 ...$fixture->only([
                     'id',
-                    'opponent',
                     'overs',
                     'balls_per_over',
                 ]),
                 'match_label' => $fixture->matchLabel(),
             ],
-            'team' => $fixture->season->team->only(['id', 'name']),
-            'isOurs' => $innings->isOurs(),
             'battingSideName' => $fixture->battingSideName($innings),
             'bowlingSideName' => $fixture->bowlingSideName($innings),
             'battingPlayers' => $battingPlayers,

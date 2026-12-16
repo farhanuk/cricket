@@ -46,6 +46,25 @@ class Player extends Model
         return $query->where('is_guest', false);
     }
 
+    /**
+     * Guests with no striker or bowler deliveries (safe to prune or reuse).
+     *
+     * @param  Builder<Player>  $query
+     * @return Builder<Player>
+     */
+    public function scopeWithoutDeliveryReferences(Builder $query): Builder
+    {
+        return $query
+            ->whereNotExists(function ($sub) {
+                $sub->from('deliveries')
+                    ->whereColumn('deliveries.striker_id', 'players.id');
+            })
+            ->whereNotExists(function ($sub) {
+                $sub->from('deliveries')
+                    ->whereColumn('deliveries.bowler_id', 'players.id');
+            });
+    }
+
     public function hasMatchHistory(): bool
     {
         if (Delivery::query()

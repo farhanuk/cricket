@@ -4,7 +4,6 @@ import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -32,7 +31,6 @@ type Fixture = {
     season_id: number;
     home_team_id: number | null;
     away_team_id: number | null;
-    is_placeholder_opponent: boolean;
     played_at: string | null;
     venue: string | null;
     overs: number;
@@ -51,7 +49,6 @@ export default function FixturesEdit({ fixture, seasons, teams }: PageProps) {
         season_id: String(fixture.season_id),
         home_team_id: fixture.home_team_id ? String(fixture.home_team_id) : '',
         away_team_id: fixture.away_team_id ? String(fixture.away_team_id) : '',
-        is_placeholder_opponent: fixture.is_placeholder_opponent,
         played_at: fixture.played_at ?? '',
         venue: fixture.venue ?? '',
         overs: fixture.overs,
@@ -73,11 +70,7 @@ export default function FixturesEdit({ fixture, seasons, teams }: PageProps) {
             ...data,
             season_id: data.season_id ? Number(data.season_id) : null,
             home_team_id: data.home_team_id ? Number(data.home_team_id) : null,
-            away_team_id: data.is_placeholder_opponent
-                ? null
-                : data.away_team_id
-                  ? Number(data.away_team_id)
-                  : null,
+            away_team_id: data.away_team_id ? Number(data.away_team_id) : null,
             played_at: data.played_at || null,
             venue: data.venue || null,
         }));
@@ -143,34 +136,6 @@ export default function FixturesEdit({ fixture, seasons, teams }: PageProps) {
                         <InputError message={form.errors.home_team_id} />
                     </div>
 
-                    <div className="flex items-start gap-3 rounded-lg border p-3">
-                        <Checkbox
-                            id="is_placeholder_opponent"
-                            checked={form.data.is_placeholder_opponent}
-                            onCheckedChange={(checked) => {
-                                const isPlaceholder = checked === true;
-                                form.setData(
-                                    'is_placeholder_opponent',
-                                    isPlaceholder,
-                                );
-                                if (isPlaceholder) {
-                                    form.setData('away_team_id', '');
-                                }
-                            }}
-                        />
-                        <div className="grid gap-1">
-                            <Label htmlFor="is_placeholder_opponent">
-                                Away team is a placeholder (doesn&apos;t count
-                                toward standings)
-                            </Label>
-                            <p className="text-muted-foreground text-sm">
-                                Use this for friendlies or when the opposition
-                                is unknown or doesn&apos;t matter.
-                            </p>
-                        </div>
-                    </div>
-                    <InputError message={form.errors.is_placeholder_opponent} />
-
                     <div className="grid gap-2">
                         <Label htmlFor="away_team_id">Away team</Label>
                         <Select
@@ -178,20 +143,9 @@ export default function FixturesEdit({ fixture, seasons, teams }: PageProps) {
                             onValueChange={(value) =>
                                 form.setData('away_team_id', value)
                             }
-                            disabled={form.data.is_placeholder_opponent}
                         >
-                            <SelectTrigger
-                                id="away_team_id"
-                                className="w-full"
-                                disabled={form.data.is_placeholder_opponent}
-                            >
-                                <SelectValue
-                                    placeholder={
-                                        form.data.is_placeholder_opponent
-                                            ? 'TBC'
-                                            : 'Select away team'
-                                    }
-                                />
+                            <SelectTrigger id="away_team_id" className="w-full">
+                                <SelectValue placeholder="TBC (optional)" />
                             </SelectTrigger>
                             <SelectContent>
                                 {teams.map((team) => (
@@ -204,6 +158,10 @@ export default function FixturesEdit({ fixture, seasons, teams }: PageProps) {
                                 ))}
                             </SelectContent>
                         </Select>
+                        <p className="text-muted-foreground text-sm">
+                            Leave blank when the away side is unknown (shown as
+                            TBC; excluded from standings).
+                        </p>
                         <InputError message={form.errors.away_team_id} />
                     </div>
 

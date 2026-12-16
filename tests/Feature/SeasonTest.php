@@ -112,7 +112,7 @@ it('requires a valid season_id when creating a fixture and stores it', function 
         ])
         ->assertRedirect(route('fixtures.index', ['season' => $season->id]));
 
-    $fixture = Fixture::query()->where('opponent', 'Rivals CC')->first();
+    $fixture = Fixture::query()->where('away_team_id', $away->id)->first();
 
     expect($fixture)->not->toBeNull()
         ->and($fixture->season_id)->toBe($season->id)

@@ -23,25 +23,26 @@ function unlockPublicView(): void
 function createPublicCompletedFixture(
     Season $season,
     Team $team,
-    int $ourTotal,
-    int $oppTotal,
-    bool $placeholder = false,
+    int $homeTotal,
+    int $awayTotal,
+    bool $withoutAway = false,
 ): Fixture {
+    $away = Team::factory()->create(['name' => 'Rivals CC']);
+
     $fixture = Fixture::factory()->for($season)->create([
-        'opponent' => $placeholder ? 'Placeholder' : 'Rivals CC',
-        'is_placeholder_opponent' => $placeholder,
+        'home_team_id' => $team->id,
+        'away_team_id' => $withoutAway ? null : $away->id,
         'overs' => 12,
         'balls_per_over' => 6,
     ]);
 
+    if ($withoutAway) {
+        return $fixture;
+    }
+
     $scoring = app(ScoringService::class);
-    $away = Team::factory()->create([
-        'name' => $placeholder ? 'Placeholder Opp' : 'Rivals CC',
-    ]);
     $fixture->update([
         'first_innings_team_id' => $team->id,
-        'home_team_id' => $team->id,
-        'away_team_id' => $away->id,
     ]);
 
     $ourInnings = Innings::factory()->for($fixture)->create([
@@ -53,8 +54,8 @@ function createPublicCompletedFixture(
         'sequence' => 2,
     ]);
 
-    $scoring->record($ourInnings, ['striker_id' => null, 'runs' => $ourTotal]);
-    $scoring->record($oppInnings, ['bowler_id' => null, 'runs' => $oppTotal]);
+    $scoring->record($ourInnings, ['striker_id' => null, 'runs' => $homeTotal]);
+    $scoring->record($oppInnings, ['bowler_id' => null, 'runs' => $awayTotal]);
     $ourInnings->update(['completed_at' => now()]);
     $oppInnings->update(['completed_at' => now()]);
 
@@ -129,18 +130,18 @@ it('exposes player stats without user emails or accounts in public props', funct
             ->missing('managers'));
 });
 
-it('excludes placeholder opponent fixtures from public standings', function () {
+it('excludes fixtures without an away team from public standings', function () {
     Config::set('public.require_password', false);
 
-    $team = Team::factory()->create(['name' => 'Drive to Survive']);
+    $team = Team::factory()->create(['name' => 'Home Club']);
     $season = Season::factory()->for($team)->create();
 
-    createPublicCompletedFixture($season, $team, 120, 100, placeholder: false);
-    createPublicCompletedFixture($season, $team, 150, 50, placeholder: true);
+    createPublicCompletedFixture($season, $team, 120, 100, withoutAway: false);
+    createPublicCompletedFixture($season, $team, 150, 50, withoutAway: true);
 
     expect(app(StatsService::class)->standings($season))->toBe([
         [
-            'team' => 'Drive to Survive',
+            'team' => 'Home Club',
             'played' => 1,
             'won' => 1,
             'lost' => 0,

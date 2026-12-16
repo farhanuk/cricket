@@ -16,8 +16,6 @@ use Illuminate\Support\Carbon;
  * @property int $season_id
  * @property int|null $home_team_id
  * @property int|null $away_team_id
- * @property string $opponent
- * @property bool $is_placeholder_opponent
  * @property Carbon|null $played_at
  * @property string|null $venue
  * @property int $overs
@@ -34,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, Pair> $pairs
  * @property-read Collection<int, Innings> $innings
  */
-#[Fillable(['season_id', 'home_team_id', 'away_team_id', 'opponent', 'is_placeholder_opponent', 'played_at', 'venue', 'overs', 'balls_per_over', 'status', 'first_innings_team_id', 'track_bowling_wickets'])]
+#[Fillable(['season_id', 'home_team_id', 'away_team_id', 'played_at', 'venue', 'overs', 'balls_per_over', 'status', 'first_innings_team_id', 'track_bowling_wickets'])]
 class Fixture extends Model
 {
     /** @use HasFactory<FixtureFactory> */
@@ -86,7 +84,7 @@ class Fixture extends Model
     }
 
     /**
-     * Name of the team batting in an innings (falls back to opponent string / TBC).
+     * Name of the team batting in an innings.
      */
     public function battingSideName(Innings $innings): string
     {
@@ -96,17 +94,17 @@ class Fixture extends Model
             return $innings->battingTeam->name;
         }
 
-        if ($innings->isOurs()) {
-            $this->loadMissing(['homeTeam', 'season.team']);
+        $this->loadMissing(['homeTeam', 'awayTeam']);
 
-            return $this->homeTeam?->name
-                ?? $this->season?->team?->name
-                ?? 'TBC';
+        if ($innings->batting_team_id === $this->home_team_id) {
+            return $this->homeTeam?->name ?? 'TBC';
         }
 
-        $this->loadMissing('awayTeam');
+        if ($innings->batting_team_id === $this->away_team_id) {
+            return $this->awayTeam?->name ?? 'TBC';
+        }
 
-        return $this->awayTeam?->name ?? ($this->opponent !== '' ? $this->opponent : 'TBC');
+        return $this->awayTeam?->name ?? 'TBC';
     }
 
     /**
@@ -120,16 +118,15 @@ class Fixture extends Model
             return $bowlingTeam->name;
         }
 
-        $this->loadMissing(['awayTeam', 'homeTeam', 'season.team']);
+        $this->loadMissing(['awayTeam', 'homeTeam']);
 
-        // Legacy fallback relative to season team.
-        if ($innings->isOurs()) {
-            return $this->awayTeam?->name ?? ($this->opponent !== '' ? $this->opponent : 'TBC');
+        $battingId = $innings->batting_team_id ?? $this->away_team_id;
+
+        if ($battingId !== null && $battingId === $this->home_team_id) {
+            return $this->awayTeam?->name ?? 'TBC';
         }
 
-        return $this->homeTeam?->name
-            ?? $this->season?->team?->name
-            ?? 'TBC';
+        return $this->homeTeam?->name ?? 'TBC';
     }
 
     /**
@@ -190,7 +187,6 @@ class Fixture extends Model
     {
         return [
             'played_at' => 'datetime',
-            'is_placeholder_opponent' => 'bool',
             'track_bowling_wickets' => 'bool',
         ];
     }

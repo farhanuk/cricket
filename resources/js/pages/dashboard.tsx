@@ -37,7 +37,6 @@ type TopBowler = {
 
 type RecentFixture = {
     id: number;
-    opponent: string;
     match_label: string;
     played_at: string | null;
     result: string | null;

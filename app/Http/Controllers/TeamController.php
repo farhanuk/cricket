@@ -145,7 +145,10 @@ class TeamController extends Controller
         }
 
         return Fixture::query()
-            ->whereRaw('LOWER(opponent) = ?', [mb_strtolower(trim($team->name))])
+            ->where(function ($query) use ($team) {
+                $query->where('home_team_id', $team->id)
+                    ->orWhere('away_team_id', $team->id);
+            })
             ->exists();
     }
 }

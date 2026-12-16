@@ -20,25 +20,27 @@ import {
     CardTitle,
 } from '@/components/ui/card';
 
-type Team = {
-    id: number;
+type SideTeam = {
+    id: number | null;
     name: string;
 };
 
 type Fixture = {
     id: number;
-    opponent: string;
     match_label: string;
     overs: number;
     balls_per_over: number;
     first_innings_team_id: number | null;
+    home_team_id: number | null;
+    away_team_id: number | null;
+    home_team: SideTeam;
+    away_team: SideTeam;
 };
 
 type InningsSummary = {
     id: number;
     sequence: number;
     batting_team_id: number | null;
-    is_ours: boolean;
     batting_side_name: string;
     total_runs: number;
     wickets: number;
@@ -47,15 +49,17 @@ type InningsSummary = {
 };
 
 type MatchResult = {
-    status: 'ours_win' | 'opposition_win' | 'tie';
+    status: 'home_win' | 'away_win' | 'tie';
     margin: number;
-    our_total: number;
-    opp_total: number;
+    home_total: number;
+    away_total: number;
+    home_name: string;
+    away_name: string;
+    winner_name: string | null;
 };
 
 type PageProps = {
     fixture: Fixture;
-    team: Team;
     innings: InningsSummary[];
     result: MatchResult | null;
     match_started: boolean;
@@ -73,25 +77,16 @@ function inningsActionLabel(innings: InningsSummary): string {
     return 'Score';
 }
 
-function resultHeadline(
-    result: MatchResult,
-    teamName: string,
-    opponent: string,
-): string {
-    if (result.status === 'ours_win') {
-        return `${teamName} won by ${result.margin} runs`;
+function resultHeadline(result: MatchResult): string {
+    if (result.status === 'tie') {
+        return 'Match tied';
     }
 
-    if (result.status === 'opposition_win') {
-        return `${opponent} won by ${result.margin} runs`;
-    }
-
-    return 'Match tied';
+    return `${result.winner_name} won by ${result.margin} runs`;
 }
 
 export default function MatchIndex({
     fixture,
-    team,
     innings,
     result,
     match_started,
@@ -104,8 +99,14 @@ export default function MatchIndex({
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
-    const startMatch = (batsFirst: 'us' | 'them') => {
-        router.post(`/fixtures/${fixture.id}/score`, { bats_first: batsFirst });
+    const startMatch = (batsFirstTeamId: number | null) => {
+        if (batsFirstTeamId === null) {
+            return;
+        }
+
+        router.post(`/fixtures/${fixture.id}/score`, {
+            bats_first_team_id: batsFirstTeamId,
+        });
     };
 
     const confirmDelete = () => {
@@ -121,6 +122,10 @@ export default function MatchIndex({
 
     const bothComplete =
         innings.length === 2 && innings.every((entry) => entry.is_complete);
+
+    const canStart =
+        fixture.home_team.id !== null &&
+        (fixture.away_team.id !== null || fixture.away_team_id === null);
 
     return (
         <>
@@ -190,19 +195,34 @@ export default function MatchIndex({
                                 <Button
                                     type="button"
                                     className="min-h-12 w-full"
-                                    onClick={() => startMatch('us')}
+                                    disabled={fixture.home_team.id === null}
+                                    onClick={() =>
+                                        startMatch(fixture.home_team.id)
+                                    }
                                 >
-                                    {team.name}
+                                    {fixture.home_team.name}
                                 </Button>
                                 <Button
                                     type="button"
                                     variant="outline"
                                     className="min-h-12"
-                                    onClick={() => startMatch('them')}
+                                    disabled={
+                                        fixture.away_team.id === null &&
+                                        fixture.away_team_id !== null
+                                    }
+                                    onClick={() =>
+                                        startMatch(fixture.away_team.id)
+                                    }
                                 >
-                                    {fixture.opponent}
+                                    {fixture.away_team.name}
                                 </Button>
                             </div>
+                            {!canStart && (
+                                <p className="text-muted-foreground text-sm">
+                                    Set home and away teams on the fixture
+                                    before starting a match.
+                                </p>
+                            )}
                         </CardContent>
                     </Card>
                 )}
@@ -212,15 +232,11 @@ export default function MatchIndex({
                         {bothComplete && result && (
                             <div className="rounded-xl border border-green-500/30 bg-green-500/10 px-4 py-4 text-center">
                                 <p className="text-lg font-semibold text-green-700 dark:text-green-300">
-                                    {resultHeadline(
-                                        result,
-                                        team.name,
-                                        fixture.opponent,
-                                    )}
+                                    {resultHeadline(result)}
                                 </p>
                                 <p className="text-muted-foreground mt-1 text-sm">
-                                    {team.name} {result.our_total} —{' '}
-                                    {fixture.opponent} {result.opp_total}
+                                    {result.home_name} {result.home_total} —{' '}
+                                    {result.away_name} {result.away_total}
                                 </p>
                             </div>
                         )}

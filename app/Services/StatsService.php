@@ -389,7 +389,7 @@ class StatsService
 
     /**
      * Team W/L/T standings for one season, or all-time per team when $season is null.
-     * Placeholder-opponent fixtures are excluded via teamRecord().
+     * Fixtures without both teams are excluded from standings.
      * Points = 2 per win, 1 per tie; sorted by points desc, then wins.
      *
      * @return list<array{team: string, played: int, won: int, lost: int, tied: int, points: int}>
@@ -545,8 +545,7 @@ class StatsService
     }
 
     /**
-     * Season/team standings (W/L/T). Placeholder-opponent fixtures are excluded from
-     * standings; per-player batting/bowling aggregates elsewhere still include them.
+     * Season/team standings (W/L/T). Only completed fixtures with home and away teams count.
      *
      * @return array{played: int, won: int, lost: int, tied: int}
      */
@@ -652,7 +651,6 @@ class StatsService
     protected function fixturesForStandings(?Season $season): Collection
     {
         $query = Fixture::query()
-            ->where('is_placeholder_opponent', false)
             ->whereNotNull('home_team_id')
             ->whereNotNull('away_team_id')
             ->with(['innings' => fn ($query) => $query->orderBy('sequence')]);

@@ -75,8 +75,8 @@ class DashboardController extends Controller
                     $result = $scoringService->result($fixture);
 
                     $resultLabel = match ($result['status']) {
-                        'ours_win' => 'Won by '.$result['margin'],
-                        'opposition_win' => 'Lost by '.$result['margin'],
+                        'home_win' => "{$result['home_name']} won by {$result['margin']}",
+                        'away_win' => "{$result['away_name']} won by {$result['margin']}",
                         'tie' => 'Tied',
                     };
                 } catch (RuntimeException) {
@@ -85,7 +85,6 @@ class DashboardController extends Controller
 
                 return [
                     'id' => $fixture->id,
-                    'opponent' => $fixture->opponent,
                     'match_label' => $fixture->matchLabel(),
                     'played_at' => $fixture->played_at,
                     'result' => $resultLabel,
