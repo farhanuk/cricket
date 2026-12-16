@@ -54,6 +54,40 @@ class Team extends Model
     }
 
     /**
+     * Ensure this team has guest slots Player 1–8 (idempotent; no duplicates).
+     *
+     * @return Collection<int, Player>
+     */
+    public function ensureGuestRoster(): Collection
+    {
+        $existing = $this->players()
+            ->where('is_guest', true)
+            ->get()
+            ->keyBy('name');
+
+        $guests = collect();
+
+        for ($number = 1; $number <= 8; $number++) {
+            $name = "Player {$number}";
+
+            if ($existing->has($name)) {
+                $guests->push($existing->get($name));
+
+                continue;
+            }
+
+            $guests->push($this->players()->create([
+                'name' => $name,
+                'squad_number' => $number,
+                'active' => true,
+                'is_guest' => true,
+            ]));
+        }
+
+        return new Collection($guests->values()->all());
+    }
+
+    /**
      * @return HasMany<Season, $this>
      */
     public function seasons(): HasMany

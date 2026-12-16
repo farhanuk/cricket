@@ -205,6 +205,11 @@ class StatsService
                 $inningsStrikers = [];
 
                 foreach ($innings->deliveries->whereNotNull('striker_id') as $delivery) {
+                    // Guest slots are scoreable but excluded from leaderboards.
+                    if ($delivery->striker?->is_guest) {
+                        continue;
+                    }
+
                     $this->accumulateBattingDelivery($inningsStrikers, $delivery);
                 }
 
@@ -324,6 +329,11 @@ class StatsService
                 $inningsBowlers = [];
 
                 foreach ($innings->deliveries->whereNotNull('bowler_id') as $delivery) {
+                    // Guest slots are scoreable but excluded from leaderboards.
+                    if ($delivery->bowler?->is_guest) {
+                        continue;
+                    }
+
                     $this->accumulateBowlingDelivery($inningsBowlers, $delivery);
                 }
 
@@ -536,6 +546,10 @@ class StatsService
 
             foreach ($innings->battingBlocks as $block) {
                 if ($block->player_a_id === null || $block->player_b_id === null) {
+                    continue;
+                }
+
+                if ($block->playerA?->is_guest || $block->playerB?->is_guest) {
                     continue;
                 }
 

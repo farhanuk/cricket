@@ -23,6 +23,21 @@ class PlayerFactory extends Factory
             'name' => fake()->firstName(),
             'squad_number' => fake()->numberBetween(1, 99),
             'active' => true,
+            'is_guest' => false,
         ];
+    }
+
+    /**
+     * Indicate the player is a guest roster slot.
+     */
+    public function guest(?int $number = null): static
+    {
+        $slot = $number ?? fake()->numberBetween(1, 8);
+
+        return $this->state(fn (array $attributes) => [
+            'name' => "Player {$slot}",
+            'squad_number' => $slot,
+            'is_guest' => true,
+        ]);
     }
 }

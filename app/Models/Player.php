@@ -15,11 +15,12 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property int|null $squad_number
  * @property bool $active
+ * @property bool $is_guest
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Team $team
  */
-#[Fillable(['team_id', 'name', 'squad_number', 'active'])]
+#[Fillable(['team_id', 'name', 'squad_number', 'active', 'is_guest'])]
 class Player extends Model
 {
     /** @use HasFactory<PlayerFactory> */
@@ -63,6 +64,7 @@ class Player extends Model
     {
         return [
             'active' => 'bool',
+            'is_guest' => 'bool',
         ];
     }
 }
