@@ -201,13 +201,21 @@ test('record requires striker_id and bowler_id for every innings', function () {
         ->post("/innings/{$ourInnings->id}/deliveries", [
             'runs' => 4,
         ])
-        ->assertSessionHasErrors(['striker_id', 'bowler_id']);
+        ->assertSessionHasErrors(['striker_id']);
+
+    $this->actingAs($user)
+        ->post("/innings/{$ourInnings->id}/deliveries", [
+            'striker_id' => $players[0]->id,
+            'runs' => 4,
+        ])
+        ->assertSessionHasErrors(['bowler_id']);
 
     $this->actingAs($user)
         ->post("/innings/{$oppInnings->id}/deliveries", [
+            'striker_id' => $awayBatter->id,
             'runs' => 4,
         ])
-        ->assertSessionHasErrors(['striker_id', 'bowler_id']);
+        ->assertSessionHasErrors(['bowler_id']);
 
     $this->actingAs($user)
         ->post("/innings/{$ourInnings->id}/deliveries", [

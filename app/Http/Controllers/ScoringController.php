@@ -134,6 +134,24 @@ class ScoringController extends Controller
 
         $bowlingPlayers = $bowlingRoster['players']->map($mapPlayer)->values();
 
+        // Include ad-hoc guest bowlers already used in this innings.
+        $bowlerIds = $innings->deliveries()
+            ->whereNotNull('bowler_id')
+            ->distinct()
+            ->pluck('bowler_id')
+            ->all();
+        $knownBowlerIds = $bowlingPlayers->pluck('id')->all();
+        $missingBowlerIds = array_values(array_diff($bowlerIds, $knownBowlerIds));
+
+        if ($missingBowlerIds !== []) {
+            $extraBowlers = Player::query()
+                ->whereIn('id', $missingBowlerIds)
+                ->get()
+                ->map($mapPlayer);
+
+            $bowlingPlayers = $bowlingPlayers->concat($extraBowlers)->values();
+        }
+
         // Combined list for any UI that still expects a flat players array.
         $players = $battingPlayers
             ->concat($bowlingPlayers)
@@ -300,23 +318,87 @@ class ScoringController extends Controller
     }
 
     /**
+     * Create a guest/ringer bowler for the current innings' bowling side.
+     */
+    public function storeGuestBowler(Request $request, Innings $innings): JsonResponse
+    {
+        SeasonAccess::authorizeInnings($request->user(), $innings);
+        SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
+
+        $validated = $request->validate([
+            'name' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        [, $bowlingTeam] = $this->resolveInningsTeams($innings);
+
+        if ($bowlingTeam === null) {
+            throw ValidationException::withMessages([
+                'name' => __('Bowling team is required to add a guest bowler.'),
+            ]);
+        }
+
+        $ringer = $bowlingTeam->createRinger($validated['name'] ?? null);
+
+        return response()->json([
+            'ok' => true,
+            'player' => [
+                ...$ringer->only(['id', 'name', 'squad_number']),
+                'is_guest' => true,
+            ],
+        ]);
+    }
+
+    /**
      * Record a delivery for an innings.
      */
-    public function record(Request $request, Innings $innings, ScoringService $scoringService): RedirectResponse
+    public function record(Request $request, Innings $innings, ScoringService $scoringService): RedirectResponse|JsonResponse
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
         SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
         $validated = $request->validate([
             'striker_id' => ['required', 'exists:players,id'],
-            'bowler_id' => ['required', 'exists:players,id'],
+            'bowler_id' => ['nullable', 'integer', 'exists:players,id'],
+            'bowler_guest' => ['sometimes', 'boolean'],
+            'bowler_guest_name' => ['nullable', 'string', 'max:80'],
             'runs' => ['required', 'integer', 'min:-5', 'max:20'],
             'is_out' => ['boolean'],
             'extra_type' => ['nullable', 'in:wide,no_ball'],
             'client_uuid' => ['nullable', 'string', 'uuid'],
         ]);
 
-        $scoringService->record($innings, $validated);
+        $bowlerGuest = (bool) ($validated['bowler_guest'] ?? false);
+
+        if (! $bowlerGuest && empty($validated['bowler_id'])) {
+            throw ValidationException::withMessages([
+                'bowler_id' => __('Select a bowler for this over.'),
+            ]);
+        }
+
+        if ($bowlerGuest && empty($validated['bowler_id'])) {
+            [, $bowlingTeam] = $this->resolveInningsTeams($innings);
+
+            if ($bowlingTeam === null) {
+                throw ValidationException::withMessages([
+                    'bowler_guest' => __('Bowling team is required to add a guest bowler.'),
+                ]);
+            }
+
+            $validated['bowler_id'] = $bowlingTeam
+                ->createRinger($validated['bowler_guest_name'] ?? null)
+                ->id;
+        }
+
+        unset($validated['bowler_guest'], $validated['bowler_guest_name']);
+
+        $delivery = $scoringService->record($innings, $validated);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'ok' => true,
+                'bowler_id' => $delivery->bowler_id,
+            ]);
+        }
 
         return redirect("/innings/{$innings->id}/score");
     }
