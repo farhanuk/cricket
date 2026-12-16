@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Middleware\EnsurePublicViewAccess;
 use App\Models\Season;
+use App\Models\Team;
 use App\Services\StatsService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -22,9 +23,14 @@ class PublicController extends Controller
             ->orderByDesc('id')
             ->get(['id', 'name', 'team_id']);
 
-        $season = $this->resolveSeason($request, $seasons);
+        $teams = Team::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
-        $batting = collect($statsService->battingLeaderboard($season))
+        $season = $this->resolveSeason($request, $seasons);
+        $team = $this->resolveTeam($request, $teams);
+
+        $batting = collect($statsService->battingLeaderboard($season, $team?->id))
             ->map(fn (array $row) => [
                 'player' => $row['player'],
                 'runs' => $row['runs'],
@@ -35,7 +41,7 @@ class PublicController extends Controller
             ->values()
             ->all();
 
-        $bowling = collect($statsService->bowlingLeaderboard($season))
+        $bowling = collect($statsService->bowlingLeaderboard($season, $team?->id))
             ->map(fn (array $row) => [
                 'player' => $row['player'],
                 'wickets' => $row['wickets'],
@@ -47,7 +53,9 @@ class PublicController extends Controller
 
         return Inertia::render('public/home', [
             'seasons' => $seasons->map->only(['id', 'name'])->values(),
+            'teams' => $teams->map->only(['id', 'name'])->values(),
             'selectedSeasonId' => $season?->id,
+            'selectedTeamId' => $team?->id,
             'standings' => $statsService->standings($season),
             'batting' => $batting,
             'bowling' => $bowling,
@@ -112,5 +120,23 @@ class PublicController extends Controller
         }
 
         return $seasons->firstWhere('id', (int) $param);
+    }
+
+    /**
+     * @param  Collection<int, Team>  $teams
+     */
+    protected function resolveTeam(Request $request, $teams): ?Team
+    {
+        $param = $request->query('team');
+
+        if ($param === null || $param === '' || $param === 'all') {
+            return null;
+        }
+
+        if (! ctype_digit((string) $param)) {
+            return null;
+        }
+
+        return $teams->firstWhere('id', (int) $param);
     }
 }

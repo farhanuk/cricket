@@ -156,9 +156,11 @@ class StatsService
 
     /**
      * Batting leaderboard for one season, or all-time when $season is null.
+     * Optionally narrow to players belonging to $teamId.
      *
      * @return list<array{
      *     player: string,
+     *     team_id: int|null,
      *     innings: int,
      *     runs: int,
      *     balls: int,
@@ -170,11 +172,11 @@ class StatsService
      *     strike_rate: float
      * }>
      */
-    public function battingLeaderboard(?Season $season = null): array
+    public function battingLeaderboard(?Season $season = null, ?int $teamId = null): array
     {
         $seasons = $this->seasonsForLeaderboard($season);
 
-        /** @var array<int, array{player: string, innings: int, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, best: int}> $byPlayer */
+        /** @var array<int, array{player: string, team_id: int|null, innings: int, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, best: int}> $byPlayer */
         $byPlayer = [];
 
         foreach ($seasons as $seasonRow) {
@@ -182,20 +184,24 @@ class StatsService
                 $seasonRow->refresh();
             }
 
-            $teamId = $seasonRow->team_id;
+            $seasonTeamId = $seasonRow->team_id;
 
-            if ($teamId === null) {
+            if ($seasonTeamId === null) {
+                continue;
+            }
+
+            if ($teamId !== null && $seasonTeamId !== $teamId) {
                 continue;
             }
 
             $inningsList = Innings::query()
                 ->whereHas('fixture', fn ($query) => $query->where('season_id', $seasonRow->id))
-                ->where('batting_team_id', $teamId)
+                ->where('batting_team_id', $seasonTeamId)
                 ->with(['deliveries.striker'])
                 ->get();
 
             foreach ($inningsList as $innings) {
-                /** @var array<int, array{player_id: int, player: string, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, first_delivery_id: int}> $inningsStrikers */
+                /** @var array<int, array{player_id: int, player: string, team_id: int|null, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, first_delivery_id: int}> $inningsStrikers */
                 $inningsStrikers = [];
 
                 foreach ($innings->deliveries->whereNotNull('striker_id') as $delivery) {
@@ -207,9 +213,14 @@ class StatsService
                         continue;
                     }
 
+                    if ($teamId !== null && $stats['team_id'] !== $teamId) {
+                        continue;
+                    }
+
                     if (! isset($byPlayer[$strikerId])) {
                         $byPlayer[$strikerId] = [
                             'player' => $stats['player'],
+                            'team_id' => $stats['team_id'],
                             'innings' => 0,
                             'runs' => 0,
                             'balls' => 0,
@@ -268,9 +279,11 @@ class StatsService
 
     /**
      * Bowling leaderboard for one season, or all-time when $season is null.
+     * Optionally narrow to players belonging to $teamId.
      *
      * @return list<array{
      *     player: string,
+     *     team_id: int|null,
      *     overs: string,
      *     runs: int,
      *     wickets: int,
@@ -280,14 +293,24 @@ class StatsService
      *     best: string
      * }>
      */
-    public function bowlingLeaderboard(?Season $season = null): array
+    public function bowlingLeaderboard(?Season $season = null, ?int $teamId = null): array
     {
         $seasons = $this->seasonsForLeaderboard($season);
 
-        /** @var array<int, array{player: string, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int, overs_decimal: float, best_wickets: int, best_runs: int}> $byPlayer */
+        /** @var array<int, array{player: string, team_id: int|null, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int, overs_decimal: float, best_wickets: int, best_runs: int}> $byPlayer */
         $byPlayer = [];
 
         foreach ($seasons as $seasonRow) {
+            if ($teamId !== null) {
+                if ($seasonRow->team_id === null) {
+                    $seasonRow->refresh();
+                }
+
+                if ($seasonRow->team_id !== $teamId) {
+                    continue;
+                }
+            }
+
             $inningsList = Innings::query()
                 ->whereHas('fixture', fn ($query) => $query->where('season_id', $seasonRow->id))
                 ->whereNull('batting_team_id')
@@ -297,7 +320,7 @@ class StatsService
             foreach ($inningsList as $innings) {
                 $ballsPerOver = $innings->fixture->balls_per_over;
 
-                /** @var array<int, array{player_id: int, name: string, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int}> $inningsBowlers */
+                /** @var array<int, array{player_id: int, name: string, team_id: int|null, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int}> $inningsBowlers */
                 $inningsBowlers = [];
 
                 foreach ($innings->deliveries->whereNotNull('bowler_id') as $delivery) {
@@ -305,9 +328,14 @@ class StatsService
                 }
 
                 foreach ($inningsBowlers as $bowlerId => $stats) {
+                    if ($teamId !== null && $stats['team_id'] !== $teamId) {
+                        continue;
+                    }
+
                     if (! isset($byPlayer[$bowlerId])) {
                         $byPlayer[$bowlerId] = [
                             'player' => $stats['name'],
+                            'team_id' => $stats['team_id'],
                             'counting_balls' => 0,
                             'runs' => 0,
                             'wickets' => 0,
@@ -356,6 +384,7 @@ class StatsService
 
             $rows[] = [
                 'player' => $stats['player'],
+                'team_id' => $stats['team_id'],
                 'overs' => $this->formatOvers($stats['counting_balls'], $defaultBallsPerOver),
                 'runs' => $stats['runs'],
                 'wickets' => $stats['wickets'],
@@ -380,8 +409,9 @@ class StatsService
     /**
      * Team W/L/T standings for one season, or all-time per team when $season is null.
      * Placeholder-opponent fixtures are excluded via teamRecord().
+     * Points = 2 per win, 1 per tie; sorted by points desc, then wins.
      *
-     * @return list<array{team: string, played: int, won: int, lost: int, tied: int}>
+     * @return list<array{team: string, played: int, won: int, lost: int, tied: int, points: int}>
      */
     public function standings(?Season $season = null): array
     {
@@ -398,13 +428,15 @@ class StatsService
             }
 
             // teamRecord() excludes placeholder-opponent fixtures before any result math.
-            return [[
+            $record = $this->teamRecord($season);
+
+            return [$this->withStandingPoints([
                 'team' => $season->team->name,
-                ...$this->teamRecord($season),
-            ]];
+                ...$record,
+            ])];
         }
 
-        return Team::query()
+        $rows = Team::query()
             ->whereHas('seasons')
             ->with('seasons')
             ->orderBy('name')
@@ -423,17 +455,39 @@ class StatsService
                     $tied += $record['tied'];
                 }
 
-                return [
+                return $this->withStandingPoints([
                     'team' => $team->name,
                     'played' => $played,
                     'won' => $won,
                     'lost' => $lost,
                     'tied' => $tied,
-                ];
+                ]);
             })
             ->filter(fn (array $row) => $row['team'] !== null && $row['team'] !== '')
             ->values()
             ->all();
+
+        usort($rows, function (array $a, array $b) {
+            if ($a['points'] !== $b['points']) {
+                return $b['points'] <=> $a['points'];
+            }
+
+            return $b['won'] <=> $a['won'];
+        });
+
+        return $rows;
+    }
+
+    /**
+     * @param  array{team: string, played: int, won: int, lost: int, tied: int}  $row
+     * @return array{team: string, played: int, won: int, lost: int, tied: int, points: int}
+     */
+    protected function withStandingPoints(array $row): array
+    {
+        return [
+            ...$row,
+            'points' => ($row['won'] * 2) + $row['tied'],
+        ];
     }
 
     /**
@@ -592,7 +646,7 @@ class StatsService
     }
 
     /**
-     * @param  array<int, array{player_id: int, player: string, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, first_delivery_id: int}>  $byStriker
+     * @param  array<int, array{player_id: int, player: string, team_id: int|null, runs: int, balls: int, fours: int, fives: int, sixes: int, dismissals: int, first_delivery_id: int}>  $byStriker
      */
     protected function accumulateBattingDelivery(array &$byStriker, Delivery $delivery): void
     {
@@ -606,6 +660,7 @@ class StatsService
             $byStriker[$strikerId] = [
                 'player_id' => $strikerId,
                 'player' => $this->formatPlayerLabel($delivery->striker),
+                'team_id' => $delivery->striker->team_id,
                 'runs' => 0,
                 'balls' => 0,
                 'fours' => 0,
@@ -640,7 +695,7 @@ class StatsService
     }
 
     /**
-     * @param  array<int, array{player_id: int, name: string, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int}>  $byBowler
+     * @param  array<int, array{player_id: int, name: string, team_id: int|null, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int}>  $byBowler
      */
     protected function accumulateBowlingDelivery(array &$byBowler, Delivery $delivery): void
     {
@@ -654,6 +709,7 @@ class StatsService
             $byBowler[$bowlerId] = [
                 'player_id' => $bowlerId,
                 'name' => $this->formatPlayerLabel($delivery->bowler),
+                'team_id' => $delivery->bowler->team_id,
                 'counting_balls' => 0,
                 'runs' => 0,
                 'wickets' => 0,

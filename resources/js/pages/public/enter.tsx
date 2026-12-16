@@ -1,13 +1,10 @@
 import { Form, Head } from '@inertiajs/react';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Spinner } from '@/components/ui/spinner';
+import PublicStumpsMark from '@/components/public-stumps-mark';
+import '../../../css/public.css';
 
 export default function PublicEnter() {
     return (
-        <>
+        <div className="public-shell public-shell--enter">
             <Head title="Enter" />
             <Head>
                 <meta
@@ -17,53 +14,53 @@ export default function PublicEnter() {
                 />
             </Head>
 
-            <div className="bg-background flex min-h-svh items-center justify-center px-4">
-                <div className="w-full max-w-sm space-y-6 rounded-xl border p-6 shadow-sm">
-                    <div className="space-y-1 text-center">
-                        <p className="text-2xl font-semibold tracking-tight">
-                            Stumped
-                        </p>
-                        <p className="text-muted-foreground text-sm">
-                            Enter the team password to view stats.
-                        </p>
-                    </div>
-
-                    <Form
-                        action="/enter"
-                        method="post"
-                        className="space-y-4"
-                        resetOnSuccess={['password']}
+            <div className="public-enter-card">
+                <div className="public-enter-card__brand">
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            marginBottom: 8,
+                        }}
                     >
-                        {({ processing, errors }) => (
-                            <>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="password">Password</Label>
-                                    <Input
-                                        id="password"
-                                        type="password"
-                                        name="password"
-                                        required
-                                        autoFocus
-                                        autoComplete="current-password"
-                                        placeholder="Team password"
-                                    />
-                                    <InputError message={errors.password} />
-                                </div>
-
-                                <Button
-                                    type="submit"
-                                    className="w-full"
-                                    disabled={processing}
-                                >
-                                    {processing && <Spinner />}
-                                    Continue
-                                </Button>
-                            </>
-                        )}
-                    </Form>
+                        <PublicStumpsMark className="public-brand__mark" />
+                    </div>
+                    <span className="public-brand__wordmark">Stumped</span>
+                    <p className="public-enter-card__hint">
+                        Enter the team password to view stats.
+                    </p>
                 </div>
+
+                <Form
+                    action="/enter"
+                    method="post"
+                    resetOnSuccess={['password']}
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <label htmlFor="password">Password</label>
+                            <input
+                                id="password"
+                                type="password"
+                                name="password"
+                                required
+                                autoFocus
+                                autoComplete="current-password"
+                                placeholder="Team password"
+                            />
+                            {errors.password ? (
+                                <p className="public-enter-error">
+                                    {errors.password}
+                                </p>
+                            ) : null}
+                            <button type="submit" disabled={processing}>
+                                Continue
+                            </button>
+                        </>
+                    )}
+                </Form>
             </div>
-        </>
+        </div>
     );
 }
 

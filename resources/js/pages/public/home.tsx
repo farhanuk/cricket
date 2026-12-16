@@ -1,14 +1,12 @@
 import { Head } from '@inertiajs/react';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
+import { useState } from 'react';
 
 type SeasonOption = {
+    id: number;
+    name: string;
+};
+
+type TeamOption = {
     id: number;
     name: string;
 };
@@ -19,6 +17,7 @@ type StandingRow = {
     won: number;
     lost: number;
     tied: number;
+    points: number;
 };
 
 type BattingRow = {
@@ -27,6 +26,7 @@ type BattingRow = {
     innings: number;
     strike_rate: number;
     best: number;
+    guest?: boolean;
 };
 
 type BowlingRow = {
@@ -34,176 +34,353 @@ type BowlingRow = {
     wickets: number;
     overs: string;
     economy: number;
+    guest?: boolean;
 };
 
 type PageProps = {
     seasons: SeasonOption[];
+    teams: TeamOption[];
     selectedSeasonId: number | null;
+    selectedTeamId: number | null;
     standings: StandingRow[];
     batting: BattingRow[];
     bowling: BowlingRow[];
 };
 
+function formatSigned(value: number, digits = 0): string {
+    const absolute =
+        digits > 0 ? Math.abs(value).toFixed(digits) : String(Math.abs(value));
+
+    if (value < 0) {
+        return `−${absolute}`;
+    }
+
+    return digits > 0 ? value.toFixed(digits) : String(value);
+}
+
+function RankBadge({ rank }: { rank: number }) {
+    const className =
+        rank === 1
+            ? 'public-rank is-1'
+            : rank === 2 || rank === 3
+              ? 'public-rank is-2'
+              : 'public-rank';
+
+    return <span className={className}>{rank}</span>;
+}
+
+function LeaderboardToggle({
+    total,
+    expanded,
+    onToggle,
+}: {
+    total: number;
+    expanded: boolean;
+    onToggle: () => void;
+}) {
+    if (total <= 10) {
+        return null;
+    }
+
+    return (
+        <button type="button" className="public-show-all" onClick={onToggle}>
+            {expanded ? 'Show top 10' : `Show all ${total} players`}
+        </button>
+    );
+}
+
 export default function PublicHome({ standings, batting, bowling }: PageProps) {
+    const [showAllBatting, setShowAllBatting] = useState(false);
+    const [showAllBowling, setShowAllBowling] = useState(false);
+
+    const topBatter = batting[0] ?? null;
+    const topBowler = bowling[0] ?? null;
+
+    const visibleBatting = showAllBatting ? batting : batting.slice(0, 10);
+    const visibleBowling = showAllBowling ? bowling : bowling.slice(0, 10);
+
     return (
         <>
             <Head title="Stats" />
 
-            <div className="space-y-8">
-                <section className="space-y-3">
-                    <h1 className="text-lg font-semibold">Standings</h1>
+            {(topBatter || topBowler) && (
+                <div className="public-leaders">
+                    {topBatter && (
+                        <article className="public-leader">
+                            <div className="public-leader__label">
+                                Most runs
+                            </div>
+                            <div className="public-leader__name">
+                                {topBatter.player}
+                            </div>
+                            <div className="public-leader__stat">
+                                <span className="public-leader__value">
+                                    {formatSigned(topBatter.runs)}
+                                </span>
+                                <span className="public-leader__unit">
+                                    runs
+                                </span>
+                            </div>
+                            <div className="public-leader__meta">
+                                {topBatter.innings} innings ·{' '}
+                                {formatSigned(topBatter.strike_rate, 1)} SR ·
+                                best {formatSigned(topBatter.best)}
+                            </div>
+                        </article>
+                    )}
+
+                    {topBowler && (
+                        <article className="public-leader">
+                            <div className="public-leader__label">
+                                Most wickets
+                            </div>
+                            <div className="public-leader__name">
+                                {topBowler.player}
+                            </div>
+                            <div className="public-leader__stat">
+                                <span className="public-leader__value">
+                                    {formatSigned(topBowler.wickets)}
+                                </span>
+                                <span className="public-leader__unit">
+                                    wickets
+                                </span>
+                            </div>
+                            <div className="public-leader__meta">
+                                {topBowler.overs} overs ·{' '}
+                                {formatSigned(topBowler.economy, 1)} econ
+                            </div>
+                        </article>
+                    )}
+                </div>
+            )}
+
+            <section className="public-section">
+                <h2 className="public-section__title">Standings</h2>
+                <div className="public-table-wrap">
                     {standings.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            No standings yet.
-                        </p>
+                        <p className="public-empty">No standings yet.</p>
                     ) : (
-                        <div className="overflow-x-auto rounded-xl border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Team</TableHead>
-                                        <TableHead className="text-right">
-                                            P
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            W
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            L
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            T
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {standings.map((row) => (
-                                        <TableRow key={row.team}>
-                                            <TableCell className="font-medium">
-                                                {row.team}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.played}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.won}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.lost}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.tied}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
+                        <div className="public-table-scroll">
+                            <table className="public-table">
+                                <thead>
+                                    <tr>
+                                        <th>Team</th>
+                                        <th className="num">P</th>
+                                        <th className="num">W</th>
+                                        <th className="num col-hide-sm">L</th>
+                                        <th className="num col-hide-sm">T</th>
+                                        <th className="num">Pts</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {standings.map((row, index) => {
+                                        const rank = index + 1;
+
+                                        return (
+                                            <tr
+                                                key={row.team}
+                                                className={
+                                                    rank === 1
+                                                        ? 'is-first'
+                                                        : undefined
+                                                }
+                                            >
+                                                <td>
+                                                    <span className="public-name">
+                                                        <RankBadge
+                                                            rank={rank}
+                                                        />
+                                                        <span>{row.team}</span>
+                                                    </span>
+                                                </td>
+                                                <td className="num num-muted">
+                                                    {row.played}
+                                                </td>
+                                                <td className="num">
+                                                    {row.won}
+                                                </td>
+                                                <td className="num num-muted col-hide-sm">
+                                                    {row.lost}
+                                                </td>
+                                                <td className="num num-muted col-hide-sm">
+                                                    {row.tied}
+                                                </td>
+                                                <td className="num num-key">
+                                                    {row.points}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
                         </div>
                     )}
-                </section>
+                </div>
+            </section>
 
-                <section className="space-y-3">
-                    <h2 className="text-lg font-semibold">
-                        Batting leaderboard
-                    </h2>
+            <section className="public-section">
+                <h2 className="public-section__title">Batting leaderboard</h2>
+                <div className="public-table-wrap">
                     {batting.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            No batting stats yet.
-                        </p>
+                        <p className="public-empty">No batting stats yet.</p>
                     ) : (
-                        <div className="overflow-x-auto rounded-xl border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Player</TableHead>
-                                        <TableHead className="text-right">
-                                            R
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Inns
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            SR
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Best
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {batting.map((row) => (
-                                        <TableRow key={row.player}>
-                                            <TableCell className="font-medium">
-                                                {row.player}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.runs}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.innings}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.strike_rate.toFixed(1)}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.best}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    )}
-                </section>
+                        <>
+                            <div className="public-table-scroll">
+                                <table className="public-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Player</th>
+                                            <th className="num">R</th>
+                                            <th className="num">Inns</th>
+                                            <th className="num col-hide-sm">
+                                                SR
+                                            </th>
+                                            <th className="num col-hide-sm">
+                                                Best
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {visibleBatting.map((row, index) => {
+                                            const rank = index + 1;
 
-                <section className="space-y-3">
-                    <h2 className="text-lg font-semibold">
-                        Bowling leaderboard
-                    </h2>
-                    {bowling.length === 0 ? (
-                        <p className="text-muted-foreground text-sm">
-                            No bowling stats yet.
-                        </p>
-                    ) : (
-                        <div className="overflow-x-auto rounded-xl border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Player</TableHead>
-                                        <TableHead className="text-right">
-                                            W
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Overs
-                                        </TableHead>
-                                        <TableHead className="text-right">
-                                            Econ
-                                        </TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {bowling.map((row) => (
-                                        <TableRow key={row.player}>
-                                            <TableCell className="font-medium">
-                                                {row.player}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.wickets}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.overs}
-                                            </TableCell>
-                                            <TableCell className="text-right">
-                                                {row.economy.toFixed(1)}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        </div>
+                                            return (
+                                                <tr
+                                                    key={`${row.player}-${rank}`}
+                                                    className={
+                                                        rank === 1
+                                                            ? 'is-first'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <td>
+                                                        <span className="public-name">
+                                                            <RankBadge
+                                                                rank={rank}
+                                                            />
+                                                            <span>
+                                                                {row.player}
+                                                            </span>
+                                                            {row.guest ? (
+                                                                <span className="public-guest">
+                                                                    guest
+                                                                </span>
+                                                            ) : null}
+                                                        </span>
+                                                    </td>
+                                                    <td
+                                                        className={`num num-key${row.runs < 0 ? ' is-neg' : ''}`}
+                                                    >
+                                                        {formatSigned(row.runs)}
+                                                    </td>
+                                                    <td className="num num-muted">
+                                                        {row.innings}
+                                                    </td>
+                                                    <td
+                                                        className={`num col-hide-sm${row.strike_rate < 0 ? ' is-neg' : ''}`}
+                                                    >
+                                                        {formatSigned(
+                                                            row.strike_rate,
+                                                            1,
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        className={`num col-hide-sm${row.best < 0 ? ' is-neg' : ''}`}
+                                                    >
+                                                        {formatSigned(row.best)}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <LeaderboardToggle
+                                total={batting.length}
+                                expanded={showAllBatting}
+                                onToggle={() =>
+                                    setShowAllBatting((value) => !value)
+                                }
+                            />
+                        </>
                     )}
-                </section>
-            </div>
+                </div>
+            </section>
+
+            <section className="public-section">
+                <h2 className="public-section__title">Bowling leaderboard</h2>
+                <div className="public-table-wrap">
+                    {bowling.length === 0 ? (
+                        <p className="public-empty">No bowling stats yet.</p>
+                    ) : (
+                        <>
+                            <div className="public-table-scroll">
+                                <table className="public-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Player</th>
+                                            <th className="num">W</th>
+                                            <th className="num">Ov</th>
+                                            <th className="num">Econ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {visibleBowling.map((row, index) => {
+                                            const rank = index + 1;
+
+                                            return (
+                                                <tr
+                                                    key={`${row.player}-${rank}`}
+                                                    className={
+                                                        rank === 1
+                                                            ? 'is-first'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <td>
+                                                        <span className="public-name">
+                                                            <RankBadge
+                                                                rank={rank}
+                                                            />
+                                                            <span>
+                                                                {row.player}
+                                                            </span>
+                                                            {row.guest ? (
+                                                                <span className="public-guest">
+                                                                    guest
+                                                                </span>
+                                                            ) : null}
+                                                        </span>
+                                                    </td>
+                                                    <td className="num num-key">
+                                                        {row.wickets}
+                                                    </td>
+                                                    <td className="num num-muted">
+                                                        {row.overs}
+                                                    </td>
+                                                    <td className="num">
+                                                        {formatSigned(
+                                                            row.economy,
+                                                            1,
+                                                        )}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                            <LeaderboardToggle
+                                total={bowling.length}
+                                expanded={showAllBowling}
+                                onToggle={() =>
+                                    setShowAllBowling((value) => !value)
+                                }
+                            />
+                        </>
+                    )}
+                </div>
+            </section>
         </>
     );
 }

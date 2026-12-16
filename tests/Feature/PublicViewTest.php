@@ -138,6 +138,7 @@ it('excludes placeholder opponent fixtures from public standings', function () {
             'won' => 1,
             'lost' => 0,
             'tied' => 0,
+            'points' => 2,
         ],
     ]);
 
@@ -145,7 +146,8 @@ it('excludes placeholder opponent fixtures from public standings', function () {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('standings.0.played', 1)
-            ->where('standings.0.won', 1));
+            ->where('standings.0.won', 1)
+            ->where('standings.0.points', 2));
 });
 
 it('narrows public leaderboards when a season filter is applied', function () {
@@ -184,4 +186,39 @@ it('narrows public leaderboards when a season filter is applied', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->where('selectedSeasonId', null)
             ->has('batting', 2));
+});
+
+it('narrows public leaderboards when a team filter is applied', function () {
+    Config::set('public.require_password', false);
+
+    $teamA = Team::factory()->create(['name' => 'Alpha']);
+    $teamB = Team::factory()->create(['name' => 'Bravo']);
+    $seasonA = Season::factory()->for($teamA)->create();
+    $seasonB = Season::factory()->for($teamB)->create();
+
+    $playerA = Player::factory()->for($teamA)->create(['name' => 'Alpha Bat']);
+    $playerB = Player::factory()->for($teamB)->create(['name' => 'Bravo Bat']);
+
+    $fixtureA = Fixture::factory()->for($seasonA)->create(['overs' => 12, 'balls_per_over' => 6]);
+    $inningsA = Innings::factory()->for($fixtureA)->create([
+        'batting_team_id' => $teamA->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($inningsA, ['striker_id' => $playerA->id, 'runs' => 20]);
+
+    $fixtureB = Fixture::factory()->for($seasonB)->create(['overs' => 12, 'balls_per_over' => 6]);
+    $inningsB = Innings::factory()->for($fixtureB)->create([
+        'batting_team_id' => $teamB->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($inningsB, ['striker_id' => $playerB->id, 'runs' => 30]);
+
+    $this->get(route('home', ['team' => $teamA->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('selectedTeamId', $teamA->id)
+            ->has('batting', 1)
+            ->where('batting.0.player', 'Alpha Bat')
+            ->has('teams', 2)
+            ->has('standings', 2));
 });

@@ -1,0 +1,570 @@
+/* Public view only — scorebook ledger. Do not bleed into the admin app. */
+
+.public-shell {
+    --paper: #f4f3ee;
+    --card: #fffffe;
+    --ink: #1b1e24;
+    --muted: #6c7078;
+    --line: #e5e3da;
+    --hair: #efeee7;
+    --accent: #1c8049;
+    --accent-soft: #e4f0e8;
+    --neg: #b4262b;
+    --shadow:
+        0 1px 0 rgba(27, 30, 36, 0.04), 0 8px 28px -18px rgba(27, 30, 36, 0.22);
+    --font-display:
+        'Bricolage Grotesque', 'Instrument Sans', ui-sans-serif, system-ui,
+        sans-serif;
+    --font-body: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
+
+    min-height: 100svh;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    transition:
+        background-color 0.25s ease,
+        color 0.25s ease;
+}
+
+.dark .public-shell {
+    --paper: #14161b;
+    --card: #1c1f26;
+    --ink: #ecebe3;
+    --muted: #9598a0;
+    --line: #2b2f39;
+    --hair: #23262e;
+    --accent: #3bcb76;
+    --accent-soft: #15291e;
+    --neg: #e5565b;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 10px 30px -18px rgba(0, 0, 0, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .public-shell,
+    .public-shell * {
+        transition: none !important;
+        animation: none !important;
+    }
+}
+
+.public-shell a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.public-shell .public-wrap {
+    width: 100%;
+    max-width: 1060px;
+    margin-inline: auto;
+    padding-inline: 20px;
+}
+
+/* —— Masthead —— */
+.public-shell .public-masthead {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--paper) 86%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+
+.public-shell .public-masthead__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 14px;
+}
+
+.public-shell .public-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.public-shell .public-brand__mark {
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    color: var(--ink);
+}
+
+.public-shell .public-brand__mark .bail {
+    fill: var(--accent);
+}
+
+.public-shell .public-brand__text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.1;
+}
+
+.public-shell .public-brand__wordmark {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 23px;
+    letter-spacing: -0.02em;
+}
+
+.public-shell .public-brand__sub {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.public-shell .public-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.public-shell .public-select {
+    appearance: none;
+    background-color: var(--card);
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'><path d='M1 1.5L6 6.5L11 1.5' stroke='%236c7078' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    font-size: 13px;
+    line-height: 1.2;
+    padding: 10px 34px 10px 12px;
+    min-width: 0;
+    max-width: 200px;
+    cursor: pointer;
+}
+
+.dark .public-shell .public-select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'><path d='M1 1.5L6 6.5L11 1.5' stroke='%239598a0' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+}
+
+.public-shell .public-select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.public-shell .public-theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+.public-shell .public-theme-toggle:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.public-shell .public-theme-toggle svg {
+    width: 18px;
+    height: 18px;
+}
+
+.public-shell .public-dash-link {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+}
+
+.public-shell .public-dash-link:hover {
+    color: var(--ink);
+    text-decoration: underline;
+}
+
+/* Stack brand above controls below 640px — never share/overlap one row. */
+@media (max-width: 639px) {
+    .public-shell .public-masthead__inner {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+
+    .public-shell .public-brand {
+        width: 100%;
+        flex-shrink: 0;
+    }
+
+    .public-shell .public-controls {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .public-shell .public-select {
+        flex: 1 1 0;
+        min-width: 0;
+        max-width: none;
+        font-size: 13px;
+        padding: 8px 28px 8px 10px;
+        background-position: right 10px center;
+    }
+
+    .public-shell .public-theme-toggle {
+        flex-shrink: 0;
+    }
+}
+
+/* —— Main / leaders —— */
+.public-shell .public-main {
+    padding-block: 24px 40px;
+}
+
+.public-shell .public-leaders {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+}
+
+@media (max-width: 640px) {
+    .public-shell .public-leaders {
+        grid-template-columns: 1fr;
+    }
+}
+
+.public-shell .public-leader {
+    position: relative;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 18px 20px 18px 24px;
+    overflow: hidden;
+}
+
+.public-shell .public-leader::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--accent);
+}
+
+.public-shell .public-leader__label {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.public-shell .public-leader__name {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 21px;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+}
+
+.public-shell .public-leader__stat {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.public-shell .public-leader__value {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: clamp(46px, 9vw, 64px);
+    letter-spacing: -0.03em;
+    color: var(--accent);
+    line-height: 0.95;
+}
+
+.public-shell .public-leader__unit {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.public-shell .public-leader__meta {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* —— Sections / tables —— */
+.public-shell .public-section {
+    margin-bottom: 28px;
+}
+
+.public-shell .public-section__title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 21px;
+    letter-spacing: -0.02em;
+    margin: 0 0 12px;
+}
+
+.public-shell .public-section__title::before {
+    content: '';
+    width: 4px;
+    height: 1.05em;
+    border-radius: 2px;
+    background: var(--accent);
+    flex-shrink: 0;
+}
+
+.public-shell .public-table-wrap {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+
+.public-shell .public-table-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.public-shell .public-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.public-shell .public-table th,
+.public-shell .public-table td {
+    padding: 14px 14px;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.public-shell .public-table th {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: right;
+    border-bottom: 1px solid var(--line);
+}
+
+.public-shell .public-table th:first-child,
+.public-shell .public-table td:first-child {
+    text-align: left;
+}
+
+.public-shell .public-table td {
+    border-bottom: 1px solid var(--hair);
+}
+
+.public-shell .public-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.public-shell .public-table th:nth-child(2),
+.public-shell .public-table td:nth-child(2) {
+    border-left: 1px solid var(--hair);
+}
+
+.public-shell .public-table .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.public-shell .public-table .num-muted {
+    color: var(--muted);
+}
+
+.public-shell .public-table .num-key {
+    font-weight: 700;
+    font-size: 15px;
+}
+
+.public-shell .public-table tr.is-first .num-key {
+    color: var(--accent);
+}
+
+.public-shell .public-table .is-neg {
+    color: var(--neg);
+}
+
+.public-shell .public-name {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.public-shell .public-rank {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding-inline: 4px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    flex-shrink: 0;
+}
+
+.public-shell .public-rank.is-1 {
+    background: var(--accent);
+    color: #fff;
+}
+
+.public-shell .public-rank.is-2,
+.public-shell .public-rank.is-3 {
+    color: var(--ink);
+}
+
+.public-shell .public-guest {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 1px 7px;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+}
+
+.public-shell .public-show-all {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--line);
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 12px 14px;
+    cursor: pointer;
+    text-align: center;
+}
+
+.public-shell .public-show-all:hover {
+    color: var(--ink);
+    background: var(--hair);
+}
+
+.public-shell .public-empty {
+    color: var(--muted);
+    font-size: 14px;
+    padding: 18px 14px;
+}
+
+@media (max-width: 480px) {
+    .public-shell .public-table .col-hide-sm {
+        display: none;
+    }
+}
+
+/* —— Footer —— */
+.public-shell .public-footer {
+    border-top: 1px solid var(--line);
+    padding-block: 18px 28px;
+}
+
+.public-shell .public-footer__inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+/* —— Enter page —— */
+.public-shell.public-shell--enter {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px;
+}
+
+.public-shell .public-enter-card {
+    width: 100%;
+    max-width: 360px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    padding: 28px 24px;
+}
+
+.public-shell .public-enter-card__brand {
+    text-align: center;
+    margin-bottom: 20px;
+}
+
+.public-shell .public-enter-card__brand .public-brand__wordmark {
+    display: block;
+}
+
+.public-shell .public-enter-card__hint {
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.public-shell .public-enter-card label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.public-shell .public-enter-card input[type='password'] {
+    width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--paper);
+    color: var(--ink);
+    font: inherit;
+    padding: 11px 12px;
+}
+
+.public-shell .public-enter-card input[type='password']:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.public-shell .public-enter-card .public-enter-error {
+    color: var(--neg);
+    font-size: 13px;
+    margin-top: 6px;
+}
+
+.public-shell .public-enter-card button[type='submit'] {
+    width: 100%;
+    margin-top: 14px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    padding: 12px 14px;
+    cursor: pointer;
+}
+
+.public-shell .public-enter-card button[type='submit']:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
