@@ -21,7 +21,9 @@ class TeamController extends Controller
     {
         return Inertia::render('teams/index', [
             'teams' => Team::query()
-                ->withCount('players')
+                ->withCount([
+                    'players as players_count' => fn ($query) => $query->where('is_guest', false),
+                ])
                 ->orderByDesc('is_primary')
                 ->orderBy('name')
                 ->get(['id', 'name', 'short_name', 'is_primary']),

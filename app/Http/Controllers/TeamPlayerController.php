@@ -18,7 +18,7 @@ class TeamPlayerController extends Controller
     {
         return Inertia::render('teams/players', [
             'team' => $team->only(['id', 'name', 'short_name', 'is_primary']),
-            'players' => $team->players()
+            'players' => $team->realPlayers()
                 ->orderBy('name')
                 ->get(['id', 'name', 'squad_number', 'active']),
         ]);
@@ -51,6 +51,7 @@ class TeamPlayerController extends Controller
     public function update(Request $request, Team $team, Player $player): RedirectResponse
     {
         abort_unless($player->team_id === $team->id, 404);
+        abort_if($player->is_guest, 404);
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -74,6 +75,7 @@ class TeamPlayerController extends Controller
     public function destroy(Team $team, Player $player): RedirectResponse
     {
         abort_unless($player->team_id === $team->id, 404);
+        abort_if($player->is_guest, 404);
 
         if ($player->hasMatchHistory()) {
             $player->update(['active' => false]);

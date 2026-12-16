@@ -54,37 +54,62 @@ class Team extends Model
     }
 
     /**
+     * @return HasMany<Player, $this>
+     */
+    public function realPlayers(): HasMany
+    {
+        return $this->players()->where('is_guest', false);
+    }
+
+    /**
+     * Find or create a numbered guest slot (Player 1–8) for scoring.
+     */
+    public function guestSlot(int $number): Player
+    {
+        $number = max(1, min(8, $number));
+        $name = "Player {$number}";
+
+        $existing = $this->players()
+            ->where('is_guest', true)
+            ->where('name', $name)
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        return $this->players()->create([
+            'name' => $name,
+            'squad_number' => $number,
+            'active' => true,
+            'is_guest' => true,
+        ]);
+    }
+
+    /**
+     * Guest slots Player 1–8 for the scorer UI (created lazily).
+     *
+     * @return Collection<int, Player>
+     */
+    public function guestSlotsForScoring(): Collection
+    {
+        $guests = [];
+
+        for ($number = 1; $number <= 8; $number++) {
+            $guests[] = $this->guestSlot($number);
+        }
+
+        return new Collection($guests);
+    }
+
+    /**
      * Ensure this team has guest slots Player 1–8 (idempotent; no duplicates).
      *
      * @return Collection<int, Player>
      */
     public function ensureGuestRoster(): Collection
     {
-        $existing = $this->players()
-            ->where('is_guest', true)
-            ->get()
-            ->keyBy('name');
-
-        $guests = collect();
-
-        for ($number = 1; $number <= 8; $number++) {
-            $name = "Player {$number}";
-
-            if ($existing->has($name)) {
-                $guests->push($existing->get($name));
-
-                continue;
-            }
-
-            $guests->push($this->players()->create([
-                'name' => $name,
-                'squad_number' => $number,
-                'active' => true,
-                'is_guest' => true,
-            ]));
-        }
-
-        return new Collection($guests->values()->all());
+        return $this->guestSlotsForScoring();
     }
 
     /**
@@ -94,8 +119,7 @@ class Team extends Model
      */
     public function scoringRoster(): array
     {
-        $real = $this->players()
-            ->where('is_guest', false)
+        $real = $this->realPlayers()
             ->where('active', true)
             ->orderBy('name')
             ->get();
@@ -107,13 +131,8 @@ class Team extends Model
             ];
         }
 
-        // Guests stay Player 1–8 in numeric (squad_number) order.
-        $guests = $this->ensureGuestRoster()
-            ->sortBy('squad_number')
-            ->values();
-
         return [
-            'players' => new Collection($guests->all()),
+            'players' => new Collection,
             'using_guests' => true,
         ];
     }
@@ -144,14 +163,15 @@ class Team extends Model
      */
     public function ensureDefaultGuestBlocks(Innings $innings, ?Collection $guests = null): void
     {
-        $roster = $guests ?? $this->ensureGuestRoster()->sortBy('squad_number')->values();
-
-        if ($roster->count() < 8) {
-            $roster = $this->ensureGuestRoster()->sortBy('squad_number')->values();
-        }
-
         for ($blockNumber = 1; $blockNumber <= 4; $blockNumber++) {
             $offset = ($blockNumber - 1) * 2;
+
+            $playerA = $guests !== null && $guests->has($offset)
+                ? $guests->get($offset)
+                : $this->guestSlot($offset + 1);
+            $playerB = $guests !== null && $guests->has($offset + 1)
+                ? $guests->get($offset + 1)
+                : $this->guestSlot($offset + 2);
 
             BattingBlock::query()->updateOrCreate(
                 [
@@ -159,8 +179,8 @@ class Team extends Model
                     'block_number' => $blockNumber,
                 ],
                 [
-                    'player_a_id' => $roster[$offset]->id,
-                    'player_b_id' => $roster[$offset + 1]->id,
+                    'player_a_id' => $playerA->id,
+                    'player_b_id' => $playerB->id,
                 ],
             );
         }

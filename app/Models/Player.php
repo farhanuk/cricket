@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Database\Factories\PlayerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,17 @@ class Player extends Model
     public function team(): BelongsTo
     {
         return $this->belongsTo(Team::class);
+    }
+
+    /**
+     * Real roster players (exclude guest slots and ringers from management UI).
+     *
+     * @param  Builder<Player>  $query
+     * @return Builder<Player>
+     */
+    public function scopeReal(Builder $query): Builder
+    {
+        return $query->where('is_guest', false);
     }
 
     public function hasMatchHistory(): bool

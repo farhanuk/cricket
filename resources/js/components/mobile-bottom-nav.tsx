@@ -1,10 +1,9 @@
 import { Link } from '@inertiajs/react';
-import { BarChart3, Calendar, LayoutGrid, Users } from 'lucide-react';
+import { BarChart3, Calendar, LayoutGrid } from 'lucide-react';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as fixturesIndex } from '@/routes/fixtures';
-import { index as playersIndex } from '@/routes/players';
 
 const navItems = [
     {
@@ -13,13 +12,6 @@ const navItems = [
         icon: LayoutGrid,
         startsWith: false,
         alsoHome: true,
-    },
-    {
-        title: 'Players',
-        href: playersIndex(),
-        icon: Users,
-        startsWith: true,
-        alsoHome: false,
     },
     {
         title: 'Fixtures',
@@ -45,7 +37,7 @@ export function MobileBottomNav() {
             className="border-border bg-background/95 supports-[backdrop-filter]:bg-background/80 fixed inset-x-0 bottom-0 z-50 border-t pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] backdrop-blur md:hidden"
             aria-label="Main navigation"
         >
-            <div className="mx-auto grid max-w-lg grid-cols-4">
+            <div className="mx-auto grid max-w-lg grid-cols-3">
                 {navItems.map((item) => {
                     const active =
                         isCurrentUrl(item.href, currentUrl, item.startsWith) ||

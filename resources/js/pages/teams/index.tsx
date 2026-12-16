@@ -284,7 +284,7 @@ export default function TeamsIndex({ teams }: PageProps) {
                                                     <Link
                                                         href={`/teams/${team.id}/players`}
                                                     >
-                                                        Roster
+                                                        Players
                                                     </Link>
                                                 </Button>
                                                 <Button

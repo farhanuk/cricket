@@ -107,7 +107,9 @@ class ScoringController extends Controller
             'is_guest' => (bool) $player->is_guest,
         ];
 
-        $battingPlayers = $battingRoster['players']->map($mapPlayer)->values();
+        $battingPlayers = $this->rosterPlayersForScoringUi($battingTeam, $battingRoster)
+            ->map($mapPlayer)
+            ->values();
 
         // Include ringers already saved on blocks so the striker UI can resolve them.
         if (! $battingRoster['using_guests']) {
@@ -132,7 +134,9 @@ class ScoringController extends Controller
             }
         }
 
-        $bowlingPlayers = $bowlingRoster['players']->map($mapPlayer)->values();
+        $bowlingPlayers = $this->rosterPlayersForScoringUi($bowlingTeam, $bowlingRoster)
+            ->map($mapPlayer)
+            ->values();
 
         // Include ad-hoc guest bowlers already used in this innings.
         $bowlerIds = $innings->deliveries()
@@ -477,6 +481,19 @@ class ScoringController extends Controller
         }
 
         return $team->scoringRoster();
+    }
+
+    /**
+     * @param  array{players: Collection<int, Player>, using_guests: bool}  $roster
+     * @return Collection<int, Player>
+     */
+    protected function rosterPlayersForScoringUi(?Team $team, array $roster): Collection
+    {
+        if ($roster['using_guests'] && $team !== null) {
+            return $team->guestSlotsForScoring();
+        }
+
+        return $roster['players'];
     }
 
     /**

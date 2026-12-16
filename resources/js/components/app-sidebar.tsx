@@ -8,7 +8,6 @@ import {
     LayoutGrid,
     Shield,
     UserCog,
-    Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -25,7 +24,6 @@ import {
 } from '@/components/ui/sidebar';
 import { dashboard } from '@/routes';
 import { index as fixturesIndex } from '@/routes/fixtures';
-import { index as playersIndex } from '@/routes/players';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
@@ -38,11 +36,6 @@ const mainNavItems: NavItem[] = [
         title: 'Teams',
         href: '/teams',
         icon: Shield,
-    },
-    {
-        title: 'Players',
-        href: playersIndex(),
-        icon: Users,
     },
     {
         title: 'Fixtures',

@@ -19,7 +19,7 @@ type PageProps = {
 export default function TeamPlayers({ team, players }: PageProps) {
     return (
         <>
-            <Head title={`${team.name} — Roster`} />
+            <Head title={`${team.name} — Players`} />
 
             <PlayerRoster
                 players={players}
@@ -30,10 +30,10 @@ export default function TeamPlayers({ team, players }: PageProps) {
                 title={team.name}
                 description={
                     team.short_name
-                        ? `Team roster (${team.short_name})`
-                        : 'Team roster'
+                        ? `Team players (${team.short_name})`
+                        : 'Team players'
                 }
-                emptyDescription={`Add your first player to ${team.name}'s roster.`}
+                emptyDescription={`Add your first player to ${team.name}.`}
                 headerBefore={
                     <div className="flex items-center gap-3">
                         <Button variant="ghost" size="sm" asChild>
@@ -59,7 +59,7 @@ TeamPlayers.layout = {
             href: '/teams',
         },
         {
-            title: 'Roster',
+            title: 'Players',
             href: '/teams',
         },
     ],
