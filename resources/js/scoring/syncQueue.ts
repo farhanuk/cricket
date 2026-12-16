@@ -3,9 +3,9 @@ import type {
     BattingBlockMap,
     Delivery,
     FlushResult,
+    Player,
     RecordPayload,
     Sender,
-    StoreBlockPayload,
     SyncAction,
     SyncError,
 } from './types';
@@ -88,7 +88,22 @@ export function createSyncQueue(
         }
 
         if (action.type === 'store_block' && action.payload !== undefined) {
-            applyBlockToStore(action.payload);
+            // Guest slots need server-created IDs — apply after flush succeeds.
+            const hasGuest =
+                action.payload.player_a_guest === true ||
+                action.payload.player_b_guest === true;
+
+            if (
+                !hasGuest &&
+                action.payload.player_a_id != null &&
+                action.payload.player_b_id != null
+            ) {
+                applyBlockToStore({
+                    block_number: action.payload.block_number,
+                    player_a_id: action.payload.player_a_id,
+                    player_b_id: action.payload.player_b_id,
+                });
+            }
         }
 
         const queue = readQueue();
@@ -143,7 +158,11 @@ export function createSyncQueue(
         writeLog(undoLastDelivery(readLog()));
     };
 
-    const applyBlockToStore = (payload: StoreBlockPayload): void => {
+    const applyBlockToStore = (payload: {
+        block_number: number;
+        player_a_id: number;
+        player_b_id: number;
+    }): void => {
         const blocks = readBlocks();
 
         blocks[payload.block_number] = {
@@ -162,17 +181,29 @@ export function createSyncQueue(
 
     const flush = async (sender: Sender): Promise<FlushResult> => {
         let flushed = 0;
+        let players: Player[] | undefined;
 
         while (true) {
             const action = peek();
 
             if (action === null) {
-                return { flushed, stopped: false };
+                return { flushed, stopped: false, players };
             }
 
             const result = await sender(action);
 
             if (result.ok) {
+                if (
+                    action.type === 'store_block' &&
+                    result.block !== undefined
+                ) {
+                    applyBlockToStore(result.block);
+                }
+
+                if (result.players !== undefined && result.players.length > 0) {
+                    players = [...(players ?? []), ...result.players];
+                }
+
                 dequeue();
                 flushed++;
                 continue;

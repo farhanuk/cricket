@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -81,9 +81,10 @@ type ServerBattingBlock = {
     player_b_id: number | null;
 };
 
-type BasePageProps = {
+type PageProps = {
     innings: {
         id: number;
+        batting_team_id: number | null;
         batting_side: string;
         sequence: number;
     };
@@ -98,29 +99,43 @@ type BasePageProps = {
         id: number;
         name: string;
     };
+    isOurs: boolean;
+    battingSideName: string;
+    bowlingSideName: string;
+    battingPlayers: Player[];
+    bowlingPlayers: Player[];
+    usingGuestBatters: boolean;
+    usingGuestBowlers: boolean;
     players: Player[];
     state: ScoringState;
     deliveries?: ServerDelivery[];
-};
-
-type OursPageProps = BasePageProps & {
-    isOurs: true;
     lastStrikerId: number | null;
-    selectedPlayers: Player[];
+    currentOverBowlerId: number | null;
+    previousOverBowlerId: number | null;
     battingBlocks: ServerBattingBlock[];
 };
-
-type OppositionPageProps = BasePageProps & {
-    isOurs: false;
-};
-
-type PageProps = OursPageProps | OppositionPageProps;
 
 type FailedAction = {
     action: SyncAction;
     message?: string;
     undoneDelivery?: Delivery;
 };
+
+type BlockSlot = {
+    mode: 'roster' | 'guest';
+    playerId: number | null;
+    guestName: string;
+};
+
+const GUEST_SELECT_VALUE = '__guest__';
+
+function emptyBlockSlot(): BlockSlot {
+    return {
+        mode: 'roster',
+        playerId: null,
+        guestName: '',
+    };
+}
 
 function getCsrfToken(): string {
     const match = document.cookie
@@ -181,21 +196,38 @@ function serverBlocksToMap(blocks: ServerBattingBlock[]): BattingBlockMap {
 function seedBlocks(
     sync: ReturnType<typeof createSyncQueue>,
     serverBlocks: ServerBattingBlock[] | undefined,
+    preferServer = false,
 ): BattingBlockMap {
     const stored = sync.readBlocks();
     const hasPendingBlocks = sync
         .pending()
         .some((action) => action.type === 'store_block');
+    const serverMap =
+        serverBlocks !== undefined
+            ? serverBlocksToMap(serverBlocks)
+            : ({} as BattingBlockMap);
+    const serverCount = Object.keys(serverMap).length;
+
+    // Guest auto-fill (and any fuller server state) wins over a stale empty local cache.
+    if (
+        preferServer &&
+        serverCount > 0 &&
+        !hasPendingBlocks &&
+        serverCount >= Object.keys(stored).length
+    ) {
+        sync.writeBlocks(serverMap);
+
+        return serverMap;
+    }
 
     if (Object.keys(stored).length > 0 || hasPendingBlocks) {
         return stored;
     }
 
-    if (serverBlocks !== undefined) {
-        const map = serverBlocksToMap(serverBlocks);
-        sync.writeBlocks(map);
+    if (serverCount > 0) {
+        sync.writeBlocks(serverMap);
 
-        return map;
+        return serverMap;
     }
 
     return stored;
@@ -209,10 +241,15 @@ function playersForBlock(
         return [];
     }
 
-    return selectedPlayers.filter(
-        (player) =>
-            player.id === block.player_a_id || player.id === block.player_b_id,
+    const byId = new Map(
+        selectedPlayers.map((player) => [player.id, player] as const),
     );
+    const ordered = [
+        byId.get(block.player_a_id),
+        byId.get(block.player_b_id),
+    ].filter((player): player is Player => player !== undefined);
+
+    return ordered;
 }
 
 function createSender(inningsId: number): Sender {
@@ -251,6 +288,27 @@ function createSender(inningsId: number): Sender {
             });
 
             if (response.ok) {
+                if (action.type === 'store_block') {
+                    try {
+                        const data = (await response.json()) as {
+                            block?: {
+                                block_number: number;
+                                player_a_id: number;
+                                player_b_id: number;
+                            };
+                            players?: Player[];
+                        };
+
+                        return {
+                            ok: true as const,
+                            block: data.block,
+                            players: data.players,
+                        };
+                    } catch {
+                        return { ok: true as const };
+                    }
+                }
+
                 return { ok: true as const };
             }
 
@@ -436,10 +494,20 @@ function CricketBallIcon({ className }: { className?: string }) {
 }
 
 export default function ScoringIndex(props: PageProps) {
-    const { innings, fixture, team, isOurs, players } = props;
+    const {
+        innings,
+        fixture,
+        battingSideName,
+        bowlingSideName,
+        battingPlayers,
+        bowlingPlayers,
+        usingGuestBatters,
+        usingGuestBowlers,
+    } = props;
     const { auth } = usePage().props;
     const isSuperAdmin = auth.user?.role === 'super_admin';
     const canReopenInnings = isSuperAdmin;
+    const usingGuests = usingGuestBatters || usingGuestBowlers;
 
     const sync = useMemo(() => createSyncQueue(innings.id), [innings.id]);
     const sender = useMemo(() => createSender(innings.id), [innings.id]);
@@ -451,15 +519,17 @@ export default function ScoringIndex(props: PageProps) {
         [fixture.overs, fixture.balls_per_over],
     );
 
-    const selectedPlayers = isOurs ? props.selectedPlayers : [];
-
     const [deliveries, setDeliveries] = useState<Delivery[]>(() =>
         seedLog(sync, props.deliveries),
     );
     const [blockMap, setBlockMap] = useState<BattingBlockMap>(() =>
-        isOurs ? seedBlocks(sync, props.battingBlocks) : {},
+        seedBlocks(sync, props.battingBlocks, props.usingGuestBatters),
     );
-    const [blockPickIds, setBlockPickIds] = useState<number[]>([]);
+    const [extraBatters, setExtraBatters] = useState<Player[]>([]);
+    const [blockSlots, setBlockSlots] = useState<[BlockSlot, BlockSlot]>([
+        emptyBlockSlot(),
+        emptyBlockSlot(),
+    ]);
     const [blockEditOpen, setBlockEditOpen] = useState(false);
     const [isComplete, setIsComplete] = useState(props.state.is_complete);
     const [pendingCount, setPendingCount] = useState(
@@ -478,11 +548,7 @@ export default function ScoringIndex(props: PageProps) {
     const flushingRef = useRef(false);
     const lastUndoneDeliveryRef = useRef<Delivery | undefined>(undefined);
 
-    const derived = deriveState(
-        deliveries,
-        fixtureConfig,
-        isOurs ? 'ours' : 'opposition',
-    );
+    const derived = deriveState(deliveries, fixtureConfig, 'ours');
 
     const state: ScoringState = {
         ...derived,
@@ -506,37 +572,92 @@ export default function ScoringIndex(props: PageProps) {
         deliveries,
         fixtureConfig,
     );
+    const knownBatters = useMemo(() => {
+        const byId = new Map<number, Player>();
+
+        for (const player of battingPlayers) {
+            byId.set(player.id, player);
+        }
+
+        for (const player of extraBatters) {
+            byId.set(player.id, player);
+        }
+
+        return [...byId.values()];
+    }, [battingPlayers, extraBatters]);
+
+    const rosterBatters = useMemo(
+        () =>
+            usingGuestBatters
+                ? knownBatters
+                : knownBatters.filter((player) => player.is_guest !== true),
+        [knownBatters, usingGuestBatters],
+    );
+
     const currentBlockNumber = state.current_block_number ?? 1;
     const currentBlockEntry = blockMap[currentBlockNumber];
     const currentBlockPlayers = useMemo(
-        () => playersForBlock(currentBlockEntry, selectedPlayers),
-        [currentBlockEntry, selectedPlayers],
+        () => playersForBlock(currentBlockEntry, knownBatters),
+        [currentBlockEntry, knownBatters],
     );
 
-    const battingFigures = isOurs
-        ? battingFiguresFromLog(
-              deliveries,
-              fixtureConfig,
-              selectedPlayers,
-              blockMap,
-          )
-        : [];
-    const currentOverBowlerIdValue = !isOurs
-        ? currentOverBowlerId(deliveries, fixtureConfig)
-        : null;
-    const previousOverBowlerIdValue = !isOurs
-        ? previousOverBowlerId(deliveries, fixtureConfig)
-        : null;
-    const bowlingFigures = !isOurs
-        ? bowlingFiguresFromLog(deliveries, fixtureConfig, players)
-        : [];
+    useEffect(() => {
+        if (!usingGuestBatters || props.battingBlocks.length < 4) {
+            return;
+        }
+
+        const map = serverBlocksToMap(props.battingBlocks);
+
+        if (Object.keys(map).length < 4) {
+            return;
+        }
+
+        const localMatchesServer = [1, 2, 3, 4].every((blockNumber) => {
+            const local = blockMap[blockNumber];
+            const server = map[blockNumber];
+
+            return (
+                local !== undefined &&
+                server !== undefined &&
+                local.player_a_id === server.player_a_id &&
+                local.player_b_id === server.player_b_id
+            );
+        });
+
+        if (localMatchesServer) {
+            return;
+        }
+
+        sync.writeBlocks(map);
+        setBlockMap(map);
+    }, [usingGuestBatters, props.battingBlocks, sync, blockMap]);
+
+    const battingFigures = battingFiguresFromLog(
+        deliveries,
+        fixtureConfig,
+        knownBatters,
+        blockMap,
+    );
+    const currentOverBowlerIdValue = currentOverBowlerId(
+        deliveries,
+        fixtureConfig,
+    );
+    const previousOverBowlerIdValue = previousOverBowlerId(
+        deliveries,
+        fixtureConfig,
+    );
+    const bowlingFigures = bowlingFiguresFromLog(
+        deliveries,
+        fixtureConfig,
+        bowlingPlayers,
+    );
 
     const [strikerId, setStrikerId] = useState<number | null>(null);
     const [bowlerId, setBowlerId] = useState<number | null>(
         currentOverBowlerIdValue,
     );
     const [bowlerChosenOverNo, setBowlerChosenOverNo] = useState<number | null>(
-        !isOurs && currentOverBowlerIdValue !== null ? state.over_no : null,
+        currentOverBowlerIdValue !== null ? state.over_no : null,
     );
     const [activeExtra, setActiveExtra] = useState<ExtraType | null>(null);
     const [showOutOptions, setShowOutOptions] = useState(false);
@@ -545,10 +666,6 @@ export default function ScoringIndex(props: PageProps) {
         useState<number[]>([]);
 
     useEffect(() => {
-        if (!isOurs) {
-            return;
-        }
-
         if (currentBlockPlayers.length === 0) {
             setStrikerId(null);
 
@@ -564,13 +681,9 @@ export default function ScoringIndex(props: PageProps) {
 
             return blockIds.includes(current) ? current : null;
         });
-    }, [currentBlockPlayers, isOurs]);
+    }, [currentBlockPlayers]);
 
     useEffect(() => {
-        if (isOurs) {
-            return;
-        }
-
         if (currentOverBowlerIdValue !== null) {
             setBowlerId((current) =>
                 current === currentOverBowlerIdValue
@@ -586,12 +699,7 @@ export default function ScoringIndex(props: PageProps) {
             setBowlerId(null);
             setBowlerChosenOverNo(null);
         }
-    }, [
-        isOurs,
-        currentOverBowlerIdValue,
-        state.over_no,
-        state.balls_bowled_this_over,
-    ]);
+    }, [currentOverBowlerIdValue, state.over_no, state.balls_bowled_this_over]);
 
     const refreshFromSync = useCallback(() => {
         setDeliveries([...sync.readLog()]);
@@ -605,7 +713,8 @@ export default function ScoringIndex(props: PageProps) {
                 'state',
                 'deliveries',
                 'battingBlocks',
-                'selectedPlayers',
+                'battingPlayers',
+                'bowlingPlayers',
                 'lastStrikerId',
                 'currentOverBowlerId',
                 'previousOverBowlerId',
@@ -625,7 +734,7 @@ export default function ScoringIndex(props: PageProps) {
                     setDeliveries(log);
                 }
 
-                if (nextProps.isOurs && sync.pending().length === 0) {
+                if (sync.pending().length === 0) {
                     const map = serverBlocksToMap(nextProps.battingBlocks);
                     sync.writeBlocks(map);
                     setBlockMap(map);
@@ -659,6 +768,20 @@ export default function ScoringIndex(props: PageProps) {
             const result = await sync.flush(sender);
 
             refreshFromSync();
+
+            if (result.players !== undefined && result.players.length > 0) {
+                setExtraBatters((current) => {
+                    const byId = new Map(
+                        current.map((player) => [player.id, player]),
+                    );
+
+                    for (const player of result.players ?? []) {
+                        byId.set(player.id, player);
+                    }
+
+                    return [...byId.values()];
+                });
+            }
 
             if (result.error?.type === 'validation') {
                 flushBlockedRef.current = true;
@@ -739,25 +862,36 @@ export default function ScoringIndex(props: PageProps) {
         return ids;
     }, [blockMap, currentBlockNumber]);
 
-    const availableForBlock = selectedPlayers.filter(
+    const availableRosterForBlock = rosterBatters.filter(
         (player) => !usedInOtherBlocks.has(player.id),
     );
 
-    const canPickBlockPair = availableForBlock.length >= 2;
+    const slotAReady =
+        blockSlots[0].mode === 'guest' || blockSlots[0].playerId !== null;
+    const slotBReady =
+        blockSlots[1].mode === 'guest' || blockSlots[1].playerId !== null;
+    const sameRosterTwice =
+        blockSlots[0].mode === 'roster' &&
+        blockSlots[1].mode === 'roster' &&
+        blockSlots[0].playerId !== null &&
+        blockSlots[0].playerId === blockSlots[1].playerId;
+    const canPickBlockPair = slotAReady && slotBReady && !sameRosterTwice;
 
     const blockRequiredActive =
-        isOurs && !state.is_complete && currentBlockEntry === undefined;
+        !usingGuestBatters &&
+        !state.is_complete &&
+        currentBlockEntry === undefined;
 
     const blockSelectionOpen = blockRequiredActive || blockEditOpen;
 
     const showEditBatsmenControl =
-        isOurs &&
+        !usingGuestBatters &&
         !state.is_complete &&
         currentBlockEntry !== undefined &&
         !blockRequiredActive;
 
     const blockCheckpointActive =
-        isOurs &&
+        !usingGuestBatters &&
         BLOCK_CHECKPOINT_OVERS.includes(
             state.over_no as (typeof BLOCK_CHECKPOINT_OVERS)[number],
         ) &&
@@ -773,39 +907,51 @@ export default function ScoringIndex(props: PageProps) {
         );
     };
 
-    const toggleBlockPick = (playerId: number) => {
-        setBlockPickIds((current) => {
-            if (current.includes(playerId)) {
-                return current.filter((id) => id !== playerId);
-            }
+    const updateBlockSlot = (index: 0 | 1, next: Partial<BlockSlot>) => {
+        setBlockSlots((current) => {
+            const updated: [BlockSlot, BlockSlot] = [
+                { ...current[0] },
+                { ...current[1] },
+            ];
+            updated[index] = { ...updated[index], ...next };
 
-            if (current.length >= 2) {
-                return current;
-            }
-
-            return [...current, playerId];
+            return updated;
         });
     };
 
     const confirmBlockSelection = () => {
-        if (blockPickIds.length !== 2) {
+        if (!canPickBlockPair) {
             return;
         }
 
-        const [playerAId, playerBId] = blockPickIds;
+        const [slotA, slotB] = blockSlots;
+        const hasGuest = slotA.mode === 'guest' || slotB.mode === 'guest';
 
         sync.enqueue({
             type: 'store_block',
             client_uuid: generateClientUuid(),
             payload: {
                 block_number: currentBlockNumber,
-                player_a_id: playerAId,
-                player_b_id: playerBId,
+                player_a_id: slotA.mode === 'roster' ? slotA.playerId : null,
+                player_b_id: slotB.mode === 'roster' ? slotB.playerId : null,
+                player_a_guest: slotA.mode === 'guest',
+                player_b_guest: slotB.mode === 'guest',
+                player_a_guest_name:
+                    slotA.mode === 'guest'
+                        ? slotA.guestName.trim() || 'Guest'
+                        : null,
+                player_b_guest_name:
+                    slotB.mode === 'guest'
+                        ? slotB.guestName.trim() || 'Guest'
+                        : null,
             },
         });
 
-        refreshFromSync();
-        setBlockPickIds([]);
+        if (!hasGuest) {
+            refreshFromSync();
+        }
+
+        setBlockSlots([emptyBlockSlot(), emptyBlockSlot()]);
         setBlockEditOpen(false);
         setStrikerId(null);
         void runFlush();
@@ -816,9 +962,27 @@ export default function ScoringIndex(props: PageProps) {
             return;
         }
 
-        setBlockPickIds([
-            currentBlockEntry.player_a_id,
-            currentBlockEntry.player_b_id,
+        const toSlot = (playerId: number): BlockSlot => {
+            const player = knownBatters.find((entry) => entry.id === playerId);
+
+            if (player?.is_guest) {
+                return {
+                    mode: 'guest',
+                    playerId: null,
+                    guestName: player.name === 'Guest' ? '' : player.name,
+                };
+            }
+
+            return {
+                mode: 'roster',
+                playerId,
+                guestName: '',
+            };
+        };
+
+        setBlockSlots([
+            toSlot(currentBlockEntry.player_a_id),
+            toSlot(currentBlockEntry.player_b_id),
         ]);
         setBlockEditOpen(true);
     };
@@ -827,10 +991,6 @@ export default function ScoringIndex(props: PageProps) {
     const strikerSelected =
         strikerId !== null && blockPlayerIds.includes(strikerId);
     const bowlerForCurrentOver = useMemo(() => {
-        if (isOurs) {
-            return null;
-        }
-
         if (currentOverBowlerIdValue !== null) {
             return currentOverBowlerIdValue;
         }
@@ -840,39 +1000,30 @@ export default function ScoringIndex(props: PageProps) {
         }
 
         return null;
-    }, [
-        isOurs,
-        currentOverBowlerIdValue,
-        bowlerId,
-        bowlerChosenOverNo,
-        state.over_no,
-    ]);
+    }, [currentOverBowlerIdValue, bowlerId, bowlerChosenOverNo, state.over_no]);
     const bowlerSelected = bowlerForCurrentOver !== null;
     const inputsLocked = state.is_complete || state.balls_remaining === 0;
-    const scorerReady = isOurs ? strikerSelected : bowlerSelected;
+    const scorerReady = strikerSelected && bowlerSelected;
     const scoringEnabled =
         !inputsLocked &&
         scorerReady &&
         failedAction === null &&
         !blockRequiredActive;
     const strikerPickRequired =
-        isOurs &&
         !inputsLocked &&
         !blockRequiredActive &&
         currentBlockPlayers.length >= 2 &&
         !strikerSelected;
-    const battingSideName = isOurs ? team.name : fixture.opponent;
-    const bowlingSideName = isOurs ? fixture.opponent : team.name;
-    const currentBowler = players.find(
+    const currentBowler = bowlingPlayers.find(
         (player) => player.id === bowlerForCurrentOver,
     );
 
     const eligibleBowlers =
-        !isOurs && state.balls_bowled_this_over === 0
-            ? players.filter(
+        state.balls_bowled_this_over === 0
+            ? bowlingPlayers.filter(
                   (player) => player.id !== previousOverBowlerIdValue,
               )
-            : players;
+            : bowlingPlayers;
 
     const recordDelivery = (payload: {
         runs: number;
@@ -883,28 +1034,18 @@ export default function ScoringIndex(props: PageProps) {
             return;
         }
 
-        if (isOurs && strikerId === null) {
-            return;
-        }
-
-        if (!isOurs && bowlerForCurrentOver === null) {
+        if (strikerId === null || bowlerForCurrentOver === null) {
             return;
         }
 
         const clientUuid = generateClientUuid();
-        const recordPayload: RecordPayload = isOurs
-            ? {
-                  striker_id: strikerId,
-                  runs: payload.runs,
-                  is_out: payload.is_out,
-                  extra_type: payload.extra_type ?? null,
-              }
-            : {
-                  bowler_id: bowlerForCurrentOver,
-                  runs: payload.runs,
-                  is_out: payload.is_out,
-                  extra_type: payload.extra_type ?? null,
-              };
+        const recordPayload: RecordPayload = {
+            striker_id: strikerId,
+            bowler_id: bowlerForCurrentOver,
+            runs: payload.runs,
+            is_out: payload.is_out,
+            extra_type: payload.extra_type ?? null,
+        };
 
         sync.enqueue({
             type: 'record',
@@ -913,10 +1054,7 @@ export default function ScoringIndex(props: PageProps) {
         });
 
         refreshFromSync();
-
-        if (isOurs) {
-            setStrikerId(null);
-        }
+        setStrikerId(null);
 
         setActiveExtra(null);
         setShowOutOptions(false);
@@ -960,10 +1098,7 @@ export default function ScoringIndex(props: PageProps) {
         });
 
         refreshFromSync();
-
-        if (isOurs) {
-            setStrikerId(null);
-        }
+        setStrikerId(null);
 
         void runFlush();
     };
@@ -1122,7 +1257,7 @@ export default function ScoringIndex(props: PageProps) {
 
     useEffect(() => {
         if (blockRequiredActive) {
-            setBlockPickIds([]);
+            setBlockSlots([emptyBlockSlot(), emptyBlockSlot()]);
             setBlockEditOpen(false);
         }
     }, [currentBlockNumber, blockRequiredActive]);
@@ -1140,7 +1275,7 @@ export default function ScoringIndex(props: PageProps) {
                 onOpenChange={(open) => {
                     if (!open && !blockRequiredActive) {
                         setBlockEditOpen(false);
-                        setBlockPickIds([]);
+                        setBlockSlots([emptyBlockSlot(), emptyBlockSlot()]);
                     }
                 }}
             >
@@ -1166,33 +1301,106 @@ export default function ScoringIndex(props: PageProps) {
                             Choose batsmen for block {currentBlockNumber}
                         </DialogTitle>
                         <DialogDescription>
-                            Pick two different players from those still
-                            available. Each player bats one block only.
+                            Each slot can be a squad player or a guest/ringer.
+                            Squad players bat in one block only.
                         </DialogDescription>
                     </DialogHeader>
-                    {canPickBlockPair ? (
-                        <div className="grid gap-2">
-                            {availableForBlock.map((player) => (
-                                <button
-                                    key={player.id}
-                                    type="button"
-                                    onClick={() => toggleBlockPick(player.id)}
-                                    className={cn(
-                                        'min-h-12 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-colors',
-                                        blockPickIds.includes(player.id)
-                                            ? 'border-primary bg-primary text-primary-foreground'
-                                            : 'border-input hover:bg-muted',
+                    <div className="-mx-1 max-h-[min(50dvh,22rem)] space-y-4 overflow-y-auto px-1">
+                        {([0, 1] as const).map((slotIndex) => {
+                            const slot = blockSlots[slotIndex];
+                            const otherSlot =
+                                blockSlots[slotIndex === 0 ? 1 : 0];
+                            const selectValue =
+                                slot.mode === 'guest'
+                                    ? GUEST_SELECT_VALUE
+                                    : slot.playerId !== null
+                                      ? String(slot.playerId)
+                                      : undefined;
+                            const options = availableRosterForBlock.filter(
+                                (player) =>
+                                    !(
+                                        otherSlot.mode === 'roster' &&
+                                        otherSlot.playerId === player.id
+                                    ),
+                            );
+
+                            return (
+                                <div key={slotIndex} className="space-y-2">
+                                    <Label htmlFor={`block-slot-${slotIndex}`}>
+                                        Batsman {slotIndex === 0 ? 'A' : 'B'}
+                                    </Label>
+                                    <Select
+                                        value={selectValue}
+                                        onValueChange={(value) => {
+                                            if (value === GUEST_SELECT_VALUE) {
+                                                updateBlockSlot(slotIndex, {
+                                                    mode: 'guest',
+                                                    playerId: null,
+                                                });
+
+                                                return;
+                                            }
+
+                                            updateBlockSlot(slotIndex, {
+                                                mode: 'roster',
+                                                playerId: Number(value),
+                                                guestName: '',
+                                            });
+                                        }}
+                                    >
+                                        <SelectTrigger
+                                            id={`block-slot-${slotIndex}`}
+                                            className="min-h-12 w-full"
+                                        >
+                                            <SelectValue placeholder="Select batsman" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {options.map((player) => (
+                                                <SelectItem
+                                                    key={player.id}
+                                                    value={String(player.id)}
+                                                >
+                                                    {player.name}
+                                                </SelectItem>
+                                            ))}
+                                            <SelectItem
+                                                value={GUEST_SELECT_VALUE}
+                                            >
+                                                Guest / ringer…
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {slot.mode === 'guest' && (
+                                        <Input
+                                            value={slot.guestName}
+                                            onChange={(event) =>
+                                                updateBlockSlot(slotIndex, {
+                                                    guestName:
+                                                        event.target.value,
+                                                })
+                                            }
+                                            placeholder="Name (optional — defaults to Guest)"
+                                            className="min-h-11"
+                                        />
                                     )}
-                                >
-                                    {player.name}
-                                </button>
-                            ))}
-                        </div>
-                    ) : (
-                        <p className="text-muted-foreground text-sm">
-                            No players selected for this match yet.
-                        </p>
-                    )}
+                                </div>
+                            );
+                        })}
+                        {sameRosterTwice && (
+                            <p className="text-destructive text-sm">
+                                Choose two different batsmen for this block.
+                            </p>
+                        )}
+                        {availableRosterForBlock.length === 0 &&
+                            blockSlots.every(
+                                (slot) => slot.mode !== 'guest',
+                            ) && (
+                                <p className="text-muted-foreground text-sm">
+                                    No squad players left — pick Guest / ringer
+                                    for one or both slots.
+                                </p>
+                            )}
+                    </div>
                     <DialogFooter className="gap-2 sm:gap-2">
                         {!blockRequiredActive && (
                             <Button
@@ -1201,36 +1409,25 @@ export default function ScoringIndex(props: PageProps) {
                                 className="min-h-12 flex-1"
                                 onClick={() => {
                                     setBlockEditOpen(false);
-                                    setBlockPickIds([]);
+                                    setBlockSlots([
+                                        emptyBlockSlot(),
+                                        emptyBlockSlot(),
+                                    ]);
                                 }}
                             >
                                 Cancel
                             </Button>
                         )}
-                        {canPickBlockPair ? (
-                            <Button
-                                type="button"
-                                className="min-h-12 flex-1"
-                                disabled={blockPickIds.length !== 2}
-                                onClick={confirmBlockSelection}
-                            >
-                                {blockRequiredActive
-                                    ? 'Start block'
-                                    : 'Save batsmen'}
-                            </Button>
-                        ) : (
-                            <Button
-                                type="button"
-                                className="min-h-12 w-full"
-                                asChild
-                            >
-                                <Link
-                                    href={`/fixtures/${fixture.id}/selection`}
-                                >
-                                    Select squad
-                                </Link>
-                            </Button>
-                        )}
+                        <Button
+                            type="button"
+                            className="min-h-12 flex-1"
+                            disabled={!canPickBlockPair}
+                            onClick={confirmBlockSelection}
+                        >
+                            {blockRequiredActive
+                                ? 'Start block'
+                                : 'Save batsmen'}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -1357,9 +1554,14 @@ export default function ScoringIndex(props: PageProps) {
                         <span>{bowlingSideName}</span>
                         <CricketBallIcon />
                     </p>
-                    {!isOurs && currentBowler && (
+                    {currentBowler && (
                         <p className="text-muted-foreground mt-0.5 text-xs">
                             Bowler: {currentBowler.name}
+                        </p>
+                    )}
+                    {usingGuests && (
+                        <p className="text-muted-foreground/80 mt-1 text-xs italic">
+                            Guest players — not counted in leaderboards.
                         </p>
                     )}
                     <div className="mt-2">
@@ -1402,7 +1604,7 @@ export default function ScoringIndex(props: PageProps) {
                 )}
 
                 <div className="flex flex-col gap-4 px-4 pt-4">
-                    {isOurs && currentBlockPlayers.length >= 2 && (
+                    {currentBlockPlayers.length >= 2 && (
                         <div className="space-y-1.5">
                             {showEditBatsmenControl && (
                                 <div className="flex justify-end">
@@ -1470,47 +1672,48 @@ export default function ScoringIndex(props: PageProps) {
                         </div>
                     )}
 
-                    {!isOurs && (
-                        <div className="space-y-2">
-                            <Label htmlFor="bowler">Bowler this over</Label>
-                            <Select
-                                value={
-                                    bowlerForCurrentOver !== null
-                                        ? String(bowlerForCurrentOver)
-                                        : undefined
-                                }
-                                onValueChange={(value) => {
-                                    setBowlerId(Number(value));
-                                    setBowlerChosenOverNo(state.over_no);
-                                }}
-                                disabled={
-                                    inputsLocked ||
-                                    state.balls_bowled_this_over > 0
-                                }
+                    <div className="space-y-2">
+                        <Label htmlFor="bowler">Bowler this over</Label>
+                        <Select
+                            value={
+                                bowlerForCurrentOver !== null
+                                    ? String(bowlerForCurrentOver)
+                                    : undefined
+                            }
+                            onValueChange={(value) => {
+                                setBowlerId(Number(value));
+                                setBowlerChosenOverNo(state.over_no);
+                            }}
+                            disabled={
+                                inputsLocked || state.balls_bowled_this_over > 0
+                            }
+                        >
+                            <SelectTrigger
+                                id="bowler"
+                                className="min-h-12 w-full"
                             >
-                                <SelectTrigger
-                                    id="bowler"
-                                    className="min-h-12 w-full"
-                                >
-                                    <SelectValue placeholder="Select bowler" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {eligibleBowlers.map((player) => (
-                                        <SelectItem
-                                            key={player.id}
-                                            value={String(player.id)}
-                                        >
-                                            {player.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
+                                <SelectValue placeholder="Select bowler" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {eligibleBowlers.map((player) => (
+                                    <SelectItem
+                                        key={player.id}
+                                        value={String(player.id)}
+                                    >
+                                        {player.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
-                    {!scorerReady && !inputsLocked && !isOurs && (
+                    {!scorerReady && !inputsLocked && !blockRequiredActive && (
                         <p className="text-muted-foreground text-center text-sm">
-                            Select a bowler for this over
+                            {!strikerSelected && !bowlerSelected
+                                ? 'Select a striker and bowler'
+                                : !strikerSelected
+                                  ? 'Select the striker for this ball'
+                                  : 'Select a bowler for this over'}
                         </p>
                     )}
 
@@ -1635,151 +1838,139 @@ export default function ScoringIndex(props: PageProps) {
                         </Button>
                     )}
 
-                    {isOurs ? (
-                        <>
-                            <div>
-                                <h2 className="mb-2 text-sm font-semibold">
-                                    Batting figures
-                                </h2>
-                                {battingFigures.length === 0 ? (
-                                    <p className="text-muted-foreground text-sm">
-                                        No batters yet
-                                    </p>
-                                ) : (
-                                    <div className="overflow-x-auto rounded-xl border">
-                                        <Table>
-                                            <TableHeader>
-                                                <TableRow>
-                                                    <TableHead className="min-w-[5rem]">
-                                                        Player
-                                                    </TableHead>
-                                                    <TableHead className="w-8 px-1 text-right">
-                                                        R
-                                                    </TableHead>
-                                                    <TableHead className="w-8 px-1 text-right">
-                                                        B
-                                                    </TableHead>
-                                                    <TableHead className="w-8 px-1 text-right">
-                                                        4
-                                                    </TableHead>
-                                                    <TableHead className="w-8 px-1 text-right">
-                                                        5
-                                                    </TableHead>
-                                                    <TableHead className="w-8 px-1 text-right">
-                                                        6
-                                                    </TableHead>
-                                                    <TableHead className="w-8 px-1 text-right">
-                                                        W
-                                                    </TableHead>
-                                                </TableRow>
-                                            </TableHeader>
-                                            <TableBody>
-                                                {battingFigures.map(
-                                                    (figure) => (
-                                                        <TableRow
-                                                            key={figure.player}
-                                                        >
-                                                            <TableCell className="px-2 py-2 text-xs font-medium">
-                                                                {figure.player}
-                                                            </TableCell>
-                                                            <TableCell className="px-1 py-2 text-right text-xs">
-                                                                {figure.runs}
-                                                            </TableCell>
-                                                            <TableCell className="px-1 py-2 text-right text-xs">
-                                                                {figure.balls}
-                                                            </TableCell>
-                                                            <TableCell className="px-1 py-2 text-right text-xs">
-                                                                {figure.fours}
-                                                            </TableCell>
-                                                            <TableCell className="px-1 py-2 text-right text-xs">
-                                                                {figure.fives}
-                                                            </TableCell>
-                                                            <TableCell className="px-1 py-2 text-right text-xs">
-                                                                {figure.sixes}
-                                                            </TableCell>
-                                                            <TableCell className="px-1 py-2 text-right text-xs">
-                                                                {
-                                                                    figure.dismissals
-                                                                }
-                                                            </TableCell>
-                                                        </TableRow>
-                                                    ),
-                                                )}
-                                            </TableBody>
-                                        </Table>
-                                    </div>
-                                )}
-                            </div>
-                        </>
-                    ) : (
-                        <div>
-                            <h2 className="mb-2 text-sm font-semibold">
-                                Bowling figures
-                            </h2>
-                            {bowlingFigures.length === 0 ? (
-                                <p className="text-muted-foreground text-sm">
-                                    No bowlers yet
-                                </p>
-                            ) : (
-                                <div className="overflow-x-auto rounded-xl border">
-                                    <Table>
-                                        <TableHeader>
-                                            <TableRow>
-                                                <TableHead>Player</TableHead>
-                                                <TableHead className="text-right">
-                                                    O
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    R
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    W
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    ECON
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    WD
-                                                </TableHead>
-                                                <TableHead className="text-right">
-                                                    NB
-                                                </TableHead>
+                    <div>
+                        <h2 className="mb-2 text-sm font-semibold">
+                            Batting figures
+                        </h2>
+                        {battingFigures.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                No batters yet
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto rounded-xl border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="min-w-[5rem]">
+                                                Player
+                                            </TableHead>
+                                            <TableHead className="w-8 px-1 text-right">
+                                                R
+                                            </TableHead>
+                                            <TableHead className="w-8 px-1 text-right">
+                                                B
+                                            </TableHead>
+                                            <TableHead className="w-8 px-1 text-right">
+                                                4
+                                            </TableHead>
+                                            <TableHead className="w-8 px-1 text-right">
+                                                5
+                                            </TableHead>
+                                            <TableHead className="w-8 px-1 text-right">
+                                                6
+                                            </TableHead>
+                                            <TableHead className="w-8 px-1 text-right">
+                                                W
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {battingFigures.map((figure) => (
+                                            <TableRow key={figure.player}>
+                                                <TableCell className="px-2 py-2 text-xs font-medium">
+                                                    {figure.player}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 text-right text-xs">
+                                                    {figure.runs}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 text-right text-xs">
+                                                    {figure.balls}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 text-right text-xs">
+                                                    {figure.fours}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 text-right text-xs">
+                                                    {figure.fives}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 text-right text-xs">
+                                                    {figure.sixes}
+                                                </TableCell>
+                                                <TableCell className="px-1 py-2 text-right text-xs">
+                                                    {figure.dismissals}
+                                                </TableCell>
                                             </TableRow>
-                                        </TableHeader>
-                                        <TableBody>
-                                            {bowlingFigures.map((figure) => (
-                                                <TableRow key={figure.name}>
-                                                    <TableCell className="font-medium">
-                                                        {figure.name}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {figure.overs}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {figure.runs}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {figure.wickets}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {figure.economy.toFixed(
-                                                            1,
-                                                        )}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {figure.wides}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        {figure.no_balls}
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            )}
-                        </div>
-                    )}
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </div>
+
+                    <div>
+                        <h2 className="mb-2 text-sm font-semibold">
+                            Bowling figures
+                        </h2>
+                        {bowlingFigures.length === 0 ? (
+                            <p className="text-muted-foreground text-sm">
+                                No bowlers yet
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto rounded-xl border">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>Player</TableHead>
+                                            <TableHead className="text-right">
+                                                O
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                R
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                W
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                ECON
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                WD
+                                            </TableHead>
+                                            <TableHead className="text-right">
+                                                NB
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {bowlingFigures.map((figure) => (
+                                            <TableRow key={figure.name}>
+                                                <TableCell className="font-medium">
+                                                    {figure.name}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {figure.overs}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {figure.runs}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {figure.wickets}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {figure.economy.toFixed(1)}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {figure.wides}
+                                                </TableCell>
+                                                <TableCell className="text-right">
+                                                    {figure.no_balls}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </>

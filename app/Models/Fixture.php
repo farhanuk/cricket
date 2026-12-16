@@ -114,19 +114,13 @@ class Fixture extends Model
      */
     public function bowlingSideName(Innings $innings): string
     {
-        $this->loadMissing(['homeTeam', 'awayTeam', 'season.team']);
+        $bowlingTeam = $this->bowlingTeamFor($innings);
 
-        $battingId = $innings->batting_team_id;
-
-        if ($battingId !== null) {
-            if ($this->home_team_id !== null && $battingId === $this->home_team_id) {
-                return $this->awayTeam?->name ?? 'TBC';
-            }
-
-            if ($this->away_team_id !== null && $battingId === $this->away_team_id) {
-                return $this->homeTeam?->name ?? 'TBC';
-            }
+        if ($bowlingTeam !== null) {
+            return $bowlingTeam->name;
         }
+
+        $this->loadMissing(['awayTeam', 'homeTeam', 'season.team']);
 
         // Legacy fallback relative to season team.
         if ($innings->isOurs()) {
@@ -136,6 +130,33 @@ class Fixture extends Model
         return $this->homeTeam?->name
             ?? $this->season?->team?->name
             ?? 'TBC';
+    }
+
+    /**
+     * The team bowling in an innings (the other of home/away vs batting_team_id).
+     */
+    public function bowlingTeamFor(Innings $innings): ?Team
+    {
+        $this->loadMissing(['homeTeam', 'awayTeam', 'season.team']);
+
+        $battingId = $innings->batting_team_id;
+
+        if ($battingId !== null) {
+            if ($this->home_team_id !== null && $battingId === $this->home_team_id) {
+                return $this->awayTeam;
+            }
+
+            if ($this->away_team_id !== null && $battingId === $this->away_team_id) {
+                return $this->homeTeam;
+            }
+        }
+
+        // Legacy: null batting_team_id meant opposition batting → we bowl.
+        if ($battingId === null) {
+            return $this->homeTeam ?? $this->season?->team;
+        }
+
+        return null;
     }
 
     /**

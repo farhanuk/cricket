@@ -63,7 +63,6 @@ it('allows a season manager on assigned season routes and denies others by direc
     $this->actingAs($manager)->get(route('fixtures.scorecard', $fixtureB))->assertForbidden();
     $this->actingAs($manager)->get(route('scoring.show', $inningsB))->assertForbidden();
     $this->actingAs($manager)->get(route('fixtures.edit', $fixtureB))->assertForbidden();
-    $this->actingAs($manager)->get(route('fixtures.selection', $fixtureB))->assertForbidden();
     $this->actingAs($manager)->get(route('fixtures.pairs', $fixtureB))->assertForbidden();
 });
 

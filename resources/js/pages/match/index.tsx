@@ -59,7 +59,6 @@ type PageProps = {
     innings: InningsSummary[];
     result: MatchResult | null;
     match_started: boolean;
-    selected_players_count: number;
 };
 
 function inningsActionLabel(innings: InningsSummary): string {
@@ -96,14 +95,11 @@ export default function MatchIndex({
     innings,
     result,
     match_started,
-    selected_players_count,
 }: PageProps) {
     const { auth } = usePage().props;
     const isSuperAdmin = auth.user?.role === 'super_admin';
     const hasLockedInnings = innings.some((entry) => entry.is_complete);
     const showLockedBanner = hasLockedInnings && !isSuperAdmin;
-    const squadReady = selected_players_count >= 2;
-    const selectionHref = `/fixtures/${fixture.id}/selection`;
 
     const [deleteOpen, setDeleteOpen] = useState(false);
     const [deleting, setDeleting] = useState(false);
@@ -135,9 +131,8 @@ export default function MatchIndex({
                     <DialogHeader>
                         <DialogTitle>Delete {fixture.match_label}?</DialogTitle>
                         <DialogDescription>
-                            This deletes the match and its scorecard
-                            (selections, pairs, and all recorded balls). Your
-                            players are not affected.
+                            This deletes the match and its scorecard (pairs and
+                            all recorded balls). Your players are not affected.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-2">
@@ -176,11 +171,6 @@ export default function MatchIndex({
 
                 <div className="border-sidebar-border/70 dark:border-sidebar-border flex flex-wrap gap-2 rounded-xl border p-3">
                     <Button variant="secondary" size="sm" asChild>
-                        <Link href={`/fixtures/${fixture.id}/selection`}>
-                            Select players
-                        </Link>
-                    </Button>
-                    <Button variant="secondary" size="sm" asChild>
                         <Link href={`/fixtures/${fixture.id}/scorecard`}>
                             View scorecard
                         </Link>
@@ -197,27 +187,13 @@ export default function MatchIndex({
                                 Who bats first?
                             </p>
                             <div className="grid gap-3 sm:grid-cols-2">
-                                <div className="space-y-2">
-                                    <Button
-                                        type="button"
-                                        className="min-h-12 w-full"
-                                        disabled={!squadReady}
-                                        onClick={() => startMatch('us')}
-                                    >
-                                        {team.name}
-                                    </Button>
-                                    {!squadReady && (
-                                        <p className="text-muted-foreground text-center text-xs">
-                                            Select squad first —{' '}
-                                            <Link
-                                                href={selectionHref}
-                                                className="text-primary underline underline-offset-4"
-                                            >
-                                                Select players
-                                            </Link>
-                                        </p>
-                                    )}
-                                </div>
+                                <Button
+                                    type="button"
+                                    className="min-h-12 w-full"
+                                    onClick={() => startMatch('us')}
+                                >
+                                    {team.name}
+                                </Button>
                                 <Button
                                     type="button"
                                     variant="outline"
@@ -292,37 +268,14 @@ export default function MatchIndex({
                                             {entry.total_runs}/{entry.wickets}
                                         </p>
                                     </CardContent>
-                                    <CardFooter className="flex flex-col gap-2">
-                                        {entry.is_ours &&
-                                        !squadReady &&
-                                        !entry.is_complete ? (
-                                            <>
-                                                <Button
-                                                    type="button"
-                                                    className="w-full"
-                                                    disabled
-                                                >
-                                                    {inningsActionLabel(entry)}
-                                                </Button>
-                                                <p className="text-muted-foreground text-center text-xs">
-                                                    Select squad first —{' '}
-                                                    <Link
-                                                        href={selectionHref}
-                                                        className="text-primary underline underline-offset-4"
-                                                    >
-                                                        Select players
-                                                    </Link>
-                                                </p>
-                                            </>
-                                        ) : (
-                                            <Button asChild className="w-full">
-                                                <Link
-                                                    href={`/innings/${entry.id}/score`}
-                                                >
-                                                    {inningsActionLabel(entry)}
-                                                </Link>
-                                            </Button>
-                                        )}
+                                    <CardFooter>
+                                        <Button asChild className="w-full">
+                                            <Link
+                                                href={`/innings/${entry.id}/score`}
+                                            >
+                                                {inningsActionLabel(entry)}
+                                            </Link>
+                                        </Button>
                                     </CardFooter>
                                 </Card>
                             ))}

@@ -50,15 +50,13 @@ class ScoringService
         $bowlerId = $input['bowler_id'] ?? null;
         $pairId = null;
 
+        // Fixture pairs are a season-team pre-match artefact; live pairs are batting blocks.
+        // Only stamp pair_id when this innings is our batting side and pairs exist.
         if ($innings->isOurs()) {
             $pairPosition = $this->pairPositionForOver($fixture, $overNo);
             $pairId = $fixture->pairs()
                 ->where('position', $pairPosition)
                 ->value('id');
-            $bowlerId = null;
-        } else {
-            $strikerId = null;
-            $pairId = null;
         }
 
         return $innings->deliveries()->create([

@@ -133,82 +133,29 @@ class FixtureController extends Controller
     }
 
     /**
-     * Show the player selection screen for a fixture.
-     */
-    public function selection(Request $request, Fixture $fixture): Response
-    {
-        SeasonAccess::authorizeFixture($request->user(), $fixture);
-
-        $fixture->loadMissing('season');
-        $teamId = $fixture->season?->team_id;
-
-        $playersQuery = Player::query()->orderBy('squad_number');
-
-        if ($teamId !== null) {
-            $playersQuery->where('team_id', $teamId);
-        } else {
-            $playersQuery->whereRaw('0 = 1');
-        }
-
-        $fixture->loadMissing(['homeTeam:id,name', 'awayTeam:id,name']);
-
-        return Inertia::render('fixtures/selection', [
-            'fixture' => [
-                'id' => $fixture->id,
-                'venue' => $fixture->venue,
-                'overs' => $fixture->overs,
-                'match_label' => $fixture->matchLabel(),
-            ],
-            'players' => $playersQuery->get(['id', 'name', 'squad_number']),
-            'selectedIds' => $fixture->selections()->pluck('player_id'),
-        ]);
-    }
-
-    /**
-     * Store the player selection for a fixture.
-     */
-    public function storeSelection(Request $request, Fixture $fixture): RedirectResponse
-    {
-        SeasonAccess::authorizeFixture($request->user(), $fixture);
-
-        $validated = $request->validate([
-            'player_ids' => ['array'],
-            'player_ids.*' => ['exists:players,id'],
-        ]);
-
-        $fixture->selections()->delete();
-
-        $fixture->selections()->createMany(
-            collect($validated['player_ids'] ?? [])
-                ->map(fn ($playerId) => ['player_id' => $playerId])
-                ->all()
-        );
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Selection saved.')]);
-
-        return redirect()->route('fixtures.index', ['season' => $fixture->season_id]);
-    }
-
-    /**
      * Show the batting pairs screen for a fixture.
+     *
+     * Players come from the season team's scoring roster (not per-fixture selections).
      */
     public function pairs(Request $request, Fixture $fixture): Response
     {
         SeasonAccess::authorizeFixture($request->user(), $fixture);
 
-        $selectedPlayerIds = $fixture->selections()->pluck('player_id');
+        $fixture->loadMissing(['season.team', 'homeTeam:id,name', 'awayTeam:id,name']);
 
-        $fixture->loadMissing(['homeTeam:id,name', 'awayTeam:id,name']);
+        $roster = $fixture->season?->team?->scoringRoster() ?? [
+            'players' => collect(),
+            'using_guests' => false,
+        ];
 
         return Inertia::render('fixtures/pairs', [
             'fixture' => [
                 'id' => $fixture->id,
                 'match_label' => $fixture->matchLabel(),
             ],
-            'players' => Player::query()
-                ->whereIn('id', $selectedPlayerIds)
-                ->orderBy('squad_number')
-                ->get(['id', 'name', 'squad_number']),
+            'players' => $roster['players']->map(
+                fn (Player $player) => $player->only(['id', 'name', 'squad_number']),
+            )->values(),
             'pairs' => $fixture->pairs()
                 ->orderBy('position')
                 ->get(['id', 'position', 'player_a_id', 'player_b_id']),
@@ -229,7 +176,13 @@ class FixtureController extends Controller
             'pairs.*.player_b_id' => ['required', 'exists:players,id'],
         ]);
 
-        $allowedPlayerIds = $fixture->selections()->pluck('player_id')->all();
+        $fixture->loadMissing('season.team');
+
+        $roster = $fixture->season?->team?->scoringRoster() ?? [
+            'players' => collect(),
+            'using_guests' => false,
+        ];
+        $allowedPlayerIds = $roster['players']->pluck('id')->all();
 
         $playerIds = collect($validated['pairs'])
             ->flatMap(fn (array $pair) => [$pair['player_a_id'], $pair['player_b_id']])
@@ -244,7 +197,7 @@ class FixtureController extends Controller
         foreach ($playerIds as $playerId) {
             if (! in_array($playerId, $allowedPlayerIds)) {
                 throw ValidationException::withMessages([
-                    'pairs' => __('All players must be from this fixture\'s selection.'),
+                    'pairs' => __('All players must be from this team\'s roster.'),
                 ]);
             }
         }

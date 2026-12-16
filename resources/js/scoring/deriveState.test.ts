@@ -61,7 +61,7 @@ describe('deriveState', () => {
         expect(state.is_last_over).toBe(true);
     });
 
-    it('assigns block 2 in over 4 and block 3 in over 7', () => {
+    it('assigns block 2 in over 4 and block 3 in over 7 for both innings types', () => {
         expect(blockNumberForOver(fixture, 4)).toBe(2);
         expect(blockNumberForOver(fixture, 7)).toBe(3);
 
@@ -77,7 +77,7 @@ describe('deriveState', () => {
         const overSevenState = deriveState(
             normalDeliveries(37),
             fixture,
-            'ours',
+            'opposition',
         );
 
         expect(overSevenState.over_no).toBe(7);

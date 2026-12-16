@@ -229,7 +229,7 @@ export function PlayerRoster({
                                 : 'Remove player?'}
                         </DialogTitle>
                         <DialogDescription>
-                            Players with match history (selections, pairs, or
+                            Players with match history (pairs, deliveries, or
                             recorded balls) will be deactivated instead of
                             deleted so stats stay intact.
                         </DialogDescription>

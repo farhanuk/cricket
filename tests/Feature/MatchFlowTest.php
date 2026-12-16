@@ -122,8 +122,10 @@ test('start with bats_first us creates our first innings and opposition second',
         ->and($innings[1]->batting_team_id)->toBe($away->id);
 });
 
-test('an opposition innings delivery stores bowler_id and null striker_id and pair_id', function () {
-    ['fixture' => $fixture, 'players' => $players, 'team' => $team] = createMatchFixtureSetup();
+test('an opposition innings delivery stores striker_id and bowler_id with null pair_id', function () {
+    ['fixture' => $fixture, 'players' => $players, 'team' => $team, 'away' => $away] = createMatchFixtureSetup();
+
+    $awayBatter = Player::factory()->for($away)->create(['name' => 'Away Batter']);
 
     createBothInnings($fixture, $team, 'them');
 
@@ -131,12 +133,13 @@ test('an opposition innings delivery stores bowler_id and null striker_id and pa
     $bowler = $players[0];
 
     $delivery = matchFlowService()->record($oppInnings, [
+        'striker_id' => $awayBatter->id,
         'bowler_id' => $bowler->id,
         'runs' => 4,
     ]);
 
     expect($delivery->bowler_id)->toBe($bowler->id)
-        ->and($delivery->striker_id)->toBeNull()
+        ->and($delivery->striker_id)->toBe($awayBatter->id)
         ->and($delivery->pair_id)->toBeNull();
 });
 
@@ -184,39 +187,10 @@ test('result returns opposition_win with correct margin', function () {
     ]);
 });
 
-test('record requires striker_id for our innings', function () {
-    ['fixture' => $fixture, 'players' => $players, 'team' => $team] = createMatchFixtureSetup();
+test('record requires striker_id and bowler_id for every innings', function () {
+    ['fixture' => $fixture, 'players' => $players, 'team' => $team, 'away' => $away] = createMatchFixtureSetup();
     $user = User::factory()->superAdmin()->create();
-
-    createBothInnings($fixture, $team, 'us');
-
-    $ourInnings = $fixture->innings()->where('sequence', 1)->firstOrFail();
-
-    $this->actingAs($user)
-        ->post("/innings/{$ourInnings->id}/deliveries", [
-            'runs' => 4,
-        ])
-        ->assertSessionHasErrors('striker_id');
-});
-
-test('record requires bowler_id for opposition innings', function () {
-    ['fixture' => $fixture, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->superAdmin()->create();
-
-    createBothInnings($fixture, $team, 'them');
-
-    $oppInnings = $fixture->innings()->where('sequence', 1)->firstOrFail();
-
-    $this->actingAs($user)
-        ->post("/innings/{$oppInnings->id}/deliveries", [
-            'runs' => 4,
-        ])
-        ->assertSessionHasErrors('bowler_id');
-});
-
-test('record accepts striker_id for our innings and bowler_id for opposition innings', function () {
-    ['fixture' => $fixture, 'players' => $players, 'team' => $team] = createMatchFixtureSetup();
-    $user = User::factory()->superAdmin()->create();
+    $awayBatter = Player::factory()->for($away)->create(['name' => 'Away Batter']);
 
     createBothInnings($fixture, $team, 'us');
 
@@ -225,13 +199,27 @@ test('record accepts striker_id for our innings and bowler_id for opposition inn
 
     $this->actingAs($user)
         ->post("/innings/{$ourInnings->id}/deliveries", [
+            'runs' => 4,
+        ])
+        ->assertSessionHasErrors(['striker_id', 'bowler_id']);
+
+    $this->actingAs($user)
+        ->post("/innings/{$oppInnings->id}/deliveries", [
+            'runs' => 4,
+        ])
+        ->assertSessionHasErrors(['striker_id', 'bowler_id']);
+
+    $this->actingAs($user)
+        ->post("/innings/{$ourInnings->id}/deliveries", [
             'striker_id' => $players[0]->id,
+            'bowler_id' => $awayBatter->id,
             'runs' => 4,
         ])
         ->assertRedirect("/innings/{$ourInnings->id}/score");
 
     $this->actingAs($user)
         ->post("/innings/{$oppInnings->id}/deliveries", [
+            'striker_id' => $awayBatter->id,
             'bowler_id' => $players[1]->id,
             'runs' => 2,
         ])

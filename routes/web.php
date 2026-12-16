@@ -42,8 +42,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('fixtures/{fixture}/edit', [FixtureController::class, 'edit'])->name('fixtures.edit');
     Route::put('fixtures/{fixture}', [FixtureController::class, 'update'])->name('fixtures.update');
     Route::delete('fixtures/{fixture}', [FixtureController::class, 'destroy'])->name('fixtures.destroy');
-    Route::get('fixtures/{fixture}/selection', [FixtureController::class, 'selection'])->name('fixtures.selection');
-    Route::post('fixtures/{fixture}/selection', [FixtureController::class, 'storeSelection'])->name('fixtures.selection.store');
     Route::get('fixtures/{fixture}/pairs', [FixtureController::class, 'pairs'])->name('fixtures.pairs');
     Route::post('fixtures/{fixture}/pairs', [FixtureController::class, 'storePairs'])->name('fixtures.pairs.store');
     Route::get('fixtures/{fixture}/match', [MatchController::class, 'show'])->name('fixtures.match');

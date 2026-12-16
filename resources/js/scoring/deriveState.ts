@@ -40,7 +40,8 @@ export function blockNumberForOver(
 export function deriveState(
     deliveries: Delivery[],
     fixture: FixtureConfig,
-    inningsType: InningsType = 'ours',
+    // Kept for call-site compatibility; both innings now use batting blocks.
+    _inningsType: InningsType = 'ours',
 ): DerivedState {
     const countingSoFar = countingDeliveriesFromList(deliveries, fixture);
     const legalBallLimit = fixture.overs * fixture.balls_per_over;
@@ -57,7 +58,6 @@ export function deriveState(
         ),
         wickets: deliveries.filter((delivery) => delivery.is_out).length,
         balls_remaining: Math.max(0, legalBallLimit - countingSoFar),
-        current_block_number:
-            inningsType === 'ours' ? blockNumberForOver(fixture, overNo) : null,
+        current_block_number: blockNumberForOver(fixture, overNo),
     };
 }

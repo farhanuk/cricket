@@ -10,6 +10,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
+ * Per-fixture player selection (legacy).
+ *
+ * Scoring and pairs now use Team::scoringRoster(). The model/table remain until
+ * Stage E cleanup drops the `selections` table and related code.
+ *
  * @property int $id
  * @property int $fixture_id
  * @property int $player_id

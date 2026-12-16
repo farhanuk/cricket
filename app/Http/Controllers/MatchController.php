@@ -28,7 +28,6 @@ class MatchController extends Controller
             'innings.battingTeam:id,name',
         ]);
 
-        $selectedPlayersCount = $fixture->selections()->count();
         $team = $fixture->season->team;
 
         $inningsSummaries = $fixture->innings->map(function ($innings) use ($fixture, $scoringService) {
@@ -70,7 +69,6 @@ class MatchController extends Controller
             'innings' => $inningsSummaries,
             'result' => $result,
             'match_started' => $fixture->innings()->exists(),
-            'selected_players_count' => $selectedPlayersCount,
         ]);
     }
 

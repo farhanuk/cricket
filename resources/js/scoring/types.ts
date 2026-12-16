@@ -18,6 +18,7 @@ export type Player = {
     id: number;
     name: string;
     squad_number: number | null;
+    is_guest?: boolean;
 };
 
 export type InningsType = 'ours' | 'opposition';
@@ -32,8 +33,21 @@ export type RecordPayload = {
 
 export type StoreBlockPayload = {
     block_number: number;
-    player_a_id: number;
-    player_b_id: number;
+    player_a_id?: number | null;
+    player_b_id?: number | null;
+    player_a_guest?: boolean;
+    player_b_guest?: boolean;
+    player_a_guest_name?: string | null;
+    player_b_guest_name?: string | null;
+};
+
+export type StoreBlockResult = {
+    block: {
+        block_number: number;
+        player_a_id: number;
+        player_b_id: number;
+    };
+    players?: Player[];
 };
 
 export type BattingBlockEntry = {
@@ -60,7 +74,7 @@ export type SyncAction =
       };
 
 export type SenderResult =
-    | { ok: true }
+    | { ok: true; block?: StoreBlockResult['block']; players?: Player[] }
     | { ok: false; reason: 'validation' | 'network'; message?: string };
 
 export type Sender = (action: SyncAction) => Promise<SenderResult>;
@@ -75,6 +89,7 @@ export type FlushResult = {
     flushed: number;
     stopped: boolean;
     error?: SyncError;
+    players?: Player[];
 };
 
 export type DerivedState = {

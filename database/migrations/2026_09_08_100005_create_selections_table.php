@@ -11,6 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
+        // Stage E cleanup: drop this table — per-fixture selection UI was retired in D2.
         Schema::create('selections', function (Blueprint $table) {
             $table->id();
             $table->foreignId('fixture_id')->constrained()->cascadeOnDelete();

@@ -6,9 +6,10 @@ use App\Models\BattingBlock;
 use App\Models\Fixture;
 use App\Models\Innings;
 use App\Models\Player;
+use App\Models\Team;
 use App\Services\ScoringService;
-use App\Services\StatsService;
 use App\Support\SeasonAccess;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -77,7 +78,7 @@ class ScoringController extends Controller
     /**
      * Show the scoring screen for an innings.
      */
-    public function show(Request $request, Innings $innings, ScoringService $scoringService, StatsService $statsService): Response
+    public function show(Request $request, Innings $innings, ScoringService $scoringService): Response
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
 
@@ -85,24 +86,65 @@ class ScoringController extends Controller
             'fixture.season.team',
             'fixture.homeTeam:id,name',
             'fixture.awayTeam:id,name',
-            'fixture.selections.player',
+            'battingTeam',
         ]);
 
         $fixture = $innings->fixture;
         $state = $scoringService->state($innings);
-        $isOurs = $innings->isOurs();
 
-        $players = $fixture->selections
-            ->map(fn ($selection) => $selection->player)
-            ->sortBy('squad_number')
-            ->values()
-            ->map(fn (Player $player) => $player->only(['id', 'name', 'squad_number']));
+        [$battingTeam, $bowlingTeam] = $this->resolveInningsTeams($innings);
 
-        $payload = [
+        $battingRoster = $this->resolveRoster($battingTeam);
+        $bowlingRoster = $this->resolveRoster($bowlingTeam);
+
+        if ($battingRoster['using_guests'] && $battingTeam !== null) {
+            $battingTeam->ensureDefaultGuestBlocks($innings, $battingRoster['players']);
+            $innings->unsetRelation('battingBlocks');
+        }
+
+        $mapPlayer = fn (Player $player) => [
+            ...$player->only(['id', 'name', 'squad_number']),
+            'is_guest' => (bool) $player->is_guest,
+        ];
+
+        $battingPlayers = $battingRoster['players']->map($mapPlayer)->values();
+
+        // Include ringers already saved on blocks so the striker UI can resolve them.
+        if (! $battingRoster['using_guests']) {
+            $blockPlayerIds = $innings->battingBlocks()
+                ->get(['player_a_id', 'player_b_id'])
+                ->flatMap(fn (BattingBlock $block) => [$block->player_a_id, $block->player_b_id])
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+
+            $knownIds = $battingPlayers->pluck('id')->all();
+            $missingIds = array_values(array_diff($blockPlayerIds, $knownIds));
+
+            if ($missingIds !== []) {
+                $extras = Player::query()
+                    ->whereIn('id', $missingIds)
+                    ->get()
+                    ->map($mapPlayer);
+
+                $battingPlayers = $battingPlayers->concat($extras)->values();
+            }
+        }
+
+        $bowlingPlayers = $bowlingRoster['players']->map($mapPlayer)->values();
+
+        // Combined list for any UI that still expects a flat players array.
+        $players = $battingPlayers
+            ->concat($bowlingPlayers)
+            ->unique('id')
+            ->values();
+
+        return Inertia::render('scoring/index', [
             'innings' => [
                 'id' => $innings->id,
                 'batting_team_id' => $innings->batting_team_id,
-                'batting_side' => $isOurs ? 'us' : 'them',
+                'batting_side' => $innings->isOurs() ? 'us' : 'them',
                 'sequence' => $innings->sequence,
             ],
             'fixture' => [
@@ -115,16 +157,20 @@ class ScoringController extends Controller
                 'match_label' => $fixture->matchLabel(),
             ],
             'team' => $fixture->season->team->only(['id', 'name']),
-            'isOurs' => $isOurs,
+            'isOurs' => $innings->isOurs(),
+            'battingSideName' => $fixture->battingSideName($innings),
+            'bowlingSideName' => $fixture->bowlingSideName($innings),
+            'battingPlayers' => $battingPlayers,
+            'bowlingPlayers' => $bowlingPlayers,
+            'usingGuestBatters' => $battingRoster['using_guests'],
+            'usingGuestBowlers' => $bowlingRoster['using_guests'],
             'players' => $players,
             'state' => $state,
             'currentOverDeliveries' => $scoringService->currentOverDeliveries($innings),
-        ];
-
-        if ($isOurs) {
-            $payload['lastStrikerId'] = $scoringService->currentOverStrikerId($innings);
-            $payload['selectedPlayers'] = $players;
-            $payload['battingBlocks'] = $innings->battingBlocks()
+            'lastStrikerId' => $scoringService->currentOverStrikerId($innings),
+            'currentOverBowlerId' => $scoringService->currentOverBowlerId($innings),
+            'previousOverBowlerId' => $scoringService->previousOverBowlerId($innings),
+            'battingBlocks' => $innings->battingBlocks()
                 ->orderBy('block_number')
                 ->get(['block_number', 'player_a_id', 'player_b_id'])
                 ->map(fn (BattingBlock $block) => [
@@ -133,14 +179,8 @@ class ScoringController extends Controller
                     'player_b_id' => $block->player_b_id,
                 ])
                 ->values()
-                ->all();
-        } else {
-            $payload['currentOverBowlerId'] = $scoringService->currentOverBowlerId($innings);
-            $payload['previousOverBowlerId'] = $scoringService->previousOverBowlerId($innings);
-            $payload['bowlingFigures'] = $statsService->bowlingCard($innings);
-        }
-
-        return Inertia::render('scoring/index', $payload);
+                ->all(),
+        ]);
     }
 
     /**
@@ -151,58 +191,109 @@ class ScoringController extends Controller
         SeasonAccess::authorizeInnings($request->user(), $innings);
         SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
-        if (! $innings->isOurs()) {
-            abort(404);
-        }
-
         $validated = $request->validate([
             'block_number' => ['required', 'integer', 'min:1', 'max:4'],
-            'player_a_id' => ['required', 'integer', 'exists:players,id'],
-            'player_b_id' => ['required', 'integer', 'exists:players,id', 'different:player_a_id'],
+            'player_a_id' => ['nullable', 'integer', 'exists:players,id'],
+            'player_b_id' => ['nullable', 'integer', 'exists:players,id'],
+            'player_a_guest' => ['sometimes', 'boolean'],
+            'player_b_guest' => ['sometimes', 'boolean'],
+            'player_a_guest_name' => ['nullable', 'string', 'max:80'],
+            'player_b_guest_name' => ['nullable', 'string', 'max:80'],
         ]);
 
-        $innings->loadMissing('fixture.selections');
+        [$battingTeam] = $this->resolveInningsTeams($innings);
 
-        $selectedIds = $innings->fixture->selections->pluck('player_id')->all();
-
-        foreach (['player_a_id', 'player_b_id'] as $field) {
-            if (! in_array($validated[$field], $selectedIds, true)) {
-                throw ValidationException::withMessages([
-                    $field => __('The player must be in this fixture\'s selection.'),
-                ]);
-            }
+        if ($battingTeam === null) {
+            throw ValidationException::withMessages([
+                'block_number' => __('Batting team is required to set batsmen.'),
+            ]);
         }
 
-        $otherBlocks = $innings->battingBlocks()
+        $roster = $this->resolveRoster($battingTeam);
+
+        if ($roster['using_guests']) {
+            throw ValidationException::withMessages([
+                'block_number' => __('Guest batting blocks are assigned automatically.'),
+            ]);
+        }
+
+        $playerAGuest = (bool) ($validated['player_a_guest'] ?? false);
+        $playerBGuest = (bool) ($validated['player_b_guest'] ?? false);
+
+        if (! $playerAGuest && empty($validated['player_a_id'])) {
+            throw ValidationException::withMessages([
+                'player_a_id' => __('Select a batsman or guest for slot A.'),
+            ]);
+        }
+
+        if (! $playerBGuest && empty($validated['player_b_id'])) {
+            throw ValidationException::withMessages([
+                'player_b_id' => __('Select a batsman or guest for slot B.'),
+            ]);
+        }
+
+        $usedElsewhere = $innings->battingBlocks()
             ->where('block_number', '!=', $validated['block_number'])
-            ->get();
+            ->get()
+            ->flatMap(fn (BattingBlock $block) => [$block->player_a_id, $block->player_b_id])
+            ->filter()
+            ->all();
 
-        foreach ($otherBlocks as $block) {
-            $usedIds = array_filter([$block->player_a_id, $block->player_b_id]);
+        $resolvedPlayers = [];
+        $playerAId = $this->resolveBlockSlot(
+            $battingTeam,
+            $roster['players'],
+            $playerAGuest,
+            isset($validated['player_a_id']) ? (int) $validated['player_a_id'] : null,
+            $validated['player_a_guest_name'] ?? null,
+            $usedElsewhere,
+            'player_a_id',
+            $resolvedPlayers,
+        );
+        $playerBId = $this->resolveBlockSlot(
+            $battingTeam,
+            $roster['players'],
+            $playerBGuest,
+            isset($validated['player_b_id']) ? (int) $validated['player_b_id'] : null,
+            $validated['player_b_guest_name'] ?? null,
+            $usedElsewhere,
+            'player_b_id',
+            $resolvedPlayers,
+        );
 
-            if (
-                in_array($validated['player_a_id'], $usedIds, true)
-                || in_array($validated['player_b_id'], $usedIds, true)
-            ) {
-                throw ValidationException::withMessages([
-                    'player_a_id' => __('Each player can only bat in one block per innings.'),
-                ]);
-            }
+        if ($playerAId === $playerBId) {
+            throw ValidationException::withMessages([
+                'player_b_id' => __('Choose two different batsmen for this block.'),
+            ]);
         }
 
-        BattingBlock::query()->updateOrCreate(
+        $block = BattingBlock::query()->updateOrCreate(
             [
                 'innings_id' => $innings->id,
                 'block_number' => $validated['block_number'],
             ],
             [
-                'player_a_id' => $validated['player_a_id'],
-                'player_b_id' => $validated['player_b_id'],
+                'player_a_id' => $playerAId,
+                'player_b_id' => $playerBId,
             ],
         );
 
         if ($request->wantsJson()) {
-            return response()->json(['ok' => true]);
+            return response()->json([
+                'ok' => true,
+                'block' => [
+                    'block_number' => $block->block_number,
+                    'player_a_id' => $block->player_a_id,
+                    'player_b_id' => $block->player_b_id,
+                ],
+                'players' => collect($resolvedPlayers)
+                    ->map(fn (Player $player) => [
+                        ...$player->only(['id', 'name', 'squad_number']),
+                        'is_guest' => (bool) $player->is_guest,
+                    ])
+                    ->values()
+                    ->all(),
+            ]);
         }
 
         return redirect("/innings/{$innings->id}/score");
@@ -216,23 +307,14 @@ class ScoringController extends Controller
         SeasonAccess::authorizeInnings($request->user(), $innings);
         SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
-        if ($innings->isOurs()) {
-            $validated = $request->validate([
-                'striker_id' => ['required', 'exists:players,id'],
-                'runs' => ['required', 'integer', 'min:-5', 'max:20'],
-                'is_out' => ['boolean'],
-                'extra_type' => ['nullable', 'in:wide,no_ball'],
-                'client_uuid' => ['nullable', 'string', 'uuid'],
-            ]);
-        } else {
-            $validated = $request->validate([
-                'bowler_id' => ['required', 'exists:players,id'],
-                'runs' => ['required', 'integer', 'min:-5', 'max:20'],
-                'is_out' => ['boolean'],
-                'extra_type' => ['nullable', 'in:wide,no_ball'],
-                'client_uuid' => ['nullable', 'string', 'uuid'],
-            ]);
-        }
+        $validated = $request->validate([
+            'striker_id' => ['required', 'exists:players,id'],
+            'bowler_id' => ['required', 'exists:players,id'],
+            'runs' => ['required', 'integer', 'min:-5', 'max:20'],
+            'is_out' => ['boolean'],
+            'extra_type' => ['nullable', 'in:wide,no_ball'],
+            'client_uuid' => ['nullable', 'string', 'uuid'],
+        ]);
 
         $scoringService->record($innings, $validated);
 
@@ -278,5 +360,79 @@ class ScoringController extends Controller
         $innings->save();
 
         return redirect("/innings/{$innings->id}/score");
+    }
+
+    /**
+     * @return array{0: Team|null, 1: Team|null}
+     */
+    protected function resolveInningsTeams(Innings $innings): array
+    {
+        $innings->loadMissing(['fixture.homeTeam', 'fixture.awayTeam', 'fixture.season.team', 'battingTeam']);
+
+        $fixture = $innings->fixture;
+        $battingTeam = $innings->battingTeam;
+
+        if ($battingTeam === null && $innings->batting_team_id === null) {
+            // Legacy opposition batting: prefer away, else leave null (guest path needs a team).
+            $battingTeam = $fixture->awayTeam;
+        }
+
+        $bowlingTeam = $fixture->bowlingTeamFor($innings);
+
+        return [$battingTeam, $bowlingTeam];
+    }
+
+    /**
+     * @return array{players: Collection<int, Player>, using_guests: bool}
+     */
+    protected function resolveRoster(?Team $team): array
+    {
+        if ($team === null) {
+            return [
+                'players' => new Collection,
+                'using_guests' => false,
+            ];
+        }
+
+        return $team->scoringRoster();
+    }
+
+    /**
+     * @param  Collection<int, Player>  $rosterPlayers
+     * @param  list<int>  $usedElsewhere
+     * @param  list<Player>  $resolvedPlayers
+     */
+    protected function resolveBlockSlot(
+        Team $team,
+        Collection $rosterPlayers,
+        bool $isGuest,
+        ?int $playerId,
+        ?string $guestName,
+        array $usedElsewhere,
+        string $errorField,
+        array &$resolvedPlayers,
+    ): int {
+        if ($isGuest) {
+            $ringer = $team->createRinger($guestName);
+            $resolvedPlayers[] = $ringer;
+
+            return $ringer->id;
+        }
+
+        $rosterIds = $rosterPlayers->pluck('id')->all();
+
+        if ($playerId === null || ! in_array($playerId, $rosterIds, true)) {
+            throw ValidationException::withMessages([
+                $errorField => __('The player must be in this innings\' batting roster.'),
+            ]);
+        }
+
+        if (in_array($playerId, $usedElsewhere, true)) {
+            throw ValidationException::withMessages([
+                $errorField => __('Each player can only bat in one block per innings.'),
+            ]);
+        }
+
+        return $playerId;
     }
 }

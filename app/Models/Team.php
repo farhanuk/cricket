@@ -88,6 +88,85 @@ class Team extends Model
     }
 
     /**
+     * Active non-guest players for scoring, or guest Player 1–8 when the team has none.
+     *
+     * @return array{players: Collection<int, Player>, using_guests: bool}
+     */
+    public function scoringRoster(): array
+    {
+        $real = $this->players()
+            ->where('is_guest', false)
+            ->where('active', true)
+            ->orderBy('name')
+            ->get();
+
+        if ($real->isNotEmpty()) {
+            return [
+                'players' => $real,
+                'using_guests' => false,
+            ];
+        }
+
+        // Guests stay Player 1–8 in numeric (squad_number) order.
+        $guests = $this->ensureGuestRoster()
+            ->sortBy('squad_number')
+            ->values();
+
+        return [
+            'players' => new Collection($guests->all()),
+            'using_guests' => true,
+        ];
+    }
+
+    /**
+     * Create a one-off guest/ringer batter (excluded from leaderboards via is_guest).
+     */
+    public function createRinger(?string $name = null): Player
+    {
+        $label = trim((string) $name);
+
+        if ($label === '') {
+            $label = 'Guest';
+        }
+
+        return $this->players()->create([
+            'name' => $label,
+            'squad_number' => null,
+            'active' => true,
+            'is_guest' => true,
+        ]);
+    }
+
+    /**
+     * Auto-assign Player 1–8 into the four batting blocks (1&2, 3&4, 5&6, 7&8).
+     *
+     * @param  Collection<int, Player>|null  $guests
+     */
+    public function ensureDefaultGuestBlocks(Innings $innings, ?Collection $guests = null): void
+    {
+        $roster = $guests ?? $this->ensureGuestRoster()->sortBy('squad_number')->values();
+
+        if ($roster->count() < 8) {
+            $roster = $this->ensureGuestRoster()->sortBy('squad_number')->values();
+        }
+
+        for ($blockNumber = 1; $blockNumber <= 4; $blockNumber++) {
+            $offset = ($blockNumber - 1) * 2;
+
+            BattingBlock::query()->updateOrCreate(
+                [
+                    'innings_id' => $innings->id,
+                    'block_number' => $blockNumber,
+                ],
+                [
+                    'player_a_id' => $roster[$offset]->id,
+                    'player_b_id' => $roster[$offset + 1]->id,
+                ],
+            );
+        }
+    }
+
+    /**
      * @return HasMany<Season, $this>
      */
     public function seasons(): HasMany
