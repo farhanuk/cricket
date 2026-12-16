@@ -14,11 +14,21 @@ uses(RefreshDatabase::class);
 function createScopedSeasons(): array
 {
     $team = Team::factory()->create(['is_primary' => true]);
+    $awayA = Team::factory()->create(['name' => 'Side A']);
+    $awayB = Team::factory()->create(['name' => 'Side B']);
     $seasonA = Season::factory()->for($team)->create(['name' => 'Season A']);
     $seasonB = Season::factory()->for($team)->create(['name' => 'Season B']);
 
-    $fixtureA = Fixture::factory()->for($seasonA)->create(['opponent' => 'Side A']);
-    $fixtureB = Fixture::factory()->for($seasonB)->create(['opponent' => 'Side B']);
+    $fixtureA = Fixture::factory()->for($seasonA)->create([
+        'opponent' => 'Side A',
+        'home_team_id' => $team->id,
+        'away_team_id' => $awayA->id,
+    ]);
+    $fixtureB = Fixture::factory()->for($seasonB)->create([
+        'opponent' => 'Side B',
+        'home_team_id' => $team->id,
+        'away_team_id' => $awayB->id,
+    ]);
 
     $inningsA = Innings::factory()->for($fixtureA)->create([
         'batting_team_id' => $team->id,
@@ -74,7 +84,7 @@ it('lists only the season managers assigned seasons on fixtures index', function
             ->component('fixtures/index')
             ->has('fixtures', 1)
             ->where('fixtures.0.id', $fixtureA->id)
-            ->where('fixtures.0.opponent', 'Side A')
+            ->where('fixtures.0.match_label', $fixtureA->fresh()->matchLabel())
             ->where(
                 'fixtures',
                 fn ($items) => collect($items)->every(

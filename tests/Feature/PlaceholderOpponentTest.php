@@ -72,6 +72,7 @@ it('allows creating a placeholder fixture without a real opponent', function () 
     $this->actingAs($admin)
         ->post(route('fixtures.store'), [
             'season_id' => $season->id,
+            'home_team_id' => $season->team_id,
             'is_placeholder_opponent' => true,
             'played_at' => '2026-04-01',
             'venue' => 'Nets',
@@ -84,5 +85,7 @@ it('allows creating a placeholder fixture without a real opponent', function () 
 
     expect($fixture)->not->toBeNull()
         ->and($fixture->is_placeholder_opponent)->toBeTrue()
+        ->and($fixture->home_team_id)->toBe($season->team_id)
+        ->and($fixture->away_team_id)->toBeNull()
         ->and($fixture->opponent)->toBe('Placeholder');
 });

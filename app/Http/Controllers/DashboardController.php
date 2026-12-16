@@ -64,9 +64,10 @@ class DashboardController extends Controller
 
         $recentFixtures = Fixture::query()
             ->where('season_id', $season->id)
+            ->with(['homeTeam:id,name', 'awayTeam:id,name'])
             ->orderByRaw('played_at IS NULL, played_at DESC')
             ->limit(5)
-            ->get(['id', 'opponent', 'played_at'])
+            ->get()
             ->map(function (Fixture $fixture) use ($scoringService) {
                 $resultLabel = null;
 
@@ -85,6 +86,7 @@ class DashboardController extends Controller
                 return [
                     'id' => $fixture->id,
                     'opponent' => $fixture->opponent,
+                    'match_label' => $fixture->matchLabel(),
                     'played_at' => $fixture->played_at,
                     'result' => $resultLabel,
                 ];

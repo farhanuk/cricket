@@ -20,7 +20,12 @@ class MatchController extends Controller
     {
         SeasonAccess::authorizeFixture($request->user(), $fixture);
 
-        $fixture->load(['season.team', 'innings' => fn ($query) => $query->orderBy('sequence')]);
+        $fixture->load([
+            'season.team',
+            'homeTeam:id,name',
+            'awayTeam:id,name',
+            'innings' => fn ($query) => $query->orderBy('sequence'),
+        ]);
 
         $selectedPlayersCount = $fixture->selections()->count();
         $team = $fixture->season->team;
@@ -50,13 +55,16 @@ class MatchController extends Controller
         }
 
         return Inertia::render('match/index', [
-            'fixture' => $fixture->only([
-                'id',
-                'opponent',
-                'overs',
-                'balls_per_over',
-                'first_innings_team_id',
-            ]),
+            'fixture' => [
+                ...$fixture->only([
+                    'id',
+                    'opponent',
+                    'overs',
+                    'balls_per_over',
+                    'first_innings_team_id',
+                ]),
+                'match_label' => $fixture->matchLabel(),
+            ],
             'team' => $team->only(['id', 'name']),
             'innings' => $inningsSummaries,
             'result' => $result,
@@ -72,7 +80,12 @@ class MatchController extends Controller
     {
         SeasonAccess::authorizeFixture($request->user(), $fixture);
 
-        $fixture->load(['season.team', 'innings' => fn ($query) => $query->orderBy('sequence')]);
+        $fixture->load([
+            'season.team',
+            'homeTeam:id,name',
+            'awayTeam:id,name',
+            'innings' => fn ($query) => $query->orderBy('sequence'),
+        ]);
 
         $team = $fixture->season->team;
 
@@ -104,12 +117,15 @@ class MatchController extends Controller
         }
 
         return Inertia::render('match/scorecard', [
-            'fixture' => $fixture->only([
-                'id',
-                'opponent',
-                'played_at',
-                'venue',
-            ]),
+            'fixture' => [
+                ...$fixture->only([
+                    'id',
+                    'opponent',
+                    'played_at',
+                    'venue',
+                ]),
+                'match_label' => $fixture->matchLabel(),
+            ],
             'team' => $team->only(['id', 'name']),
             'innings' => $inningsCards,
             'result' => $result,

@@ -38,6 +38,7 @@ type TopBowler = {
 type RecentFixture = {
     id: number;
     opponent: string;
+    match_label: string;
     played_at: string | null;
     result: string | null;
 };
@@ -255,7 +256,7 @@ export default function Dashboard({
                                         >
                                             <div>
                                                 <p className="font-medium">
-                                                    vs {fixture.opponent}
+                                                    {fixture.match_label}
                                                 </p>
                                                 <p className="text-muted-foreground text-sm">
                                                     {formatDate(

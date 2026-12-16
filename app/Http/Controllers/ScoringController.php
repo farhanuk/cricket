@@ -79,7 +79,12 @@ class ScoringController extends Controller
     {
         SeasonAccess::authorizeInnings($request->user(), $innings);
 
-        $innings->load(['fixture.season.team', 'fixture.selections.player']);
+        $innings->load([
+            'fixture.season.team',
+            'fixture.homeTeam:id,name',
+            'fixture.awayTeam:id,name',
+            'fixture.selections.player',
+        ]);
 
         $fixture = $innings->fixture;
         $state = $scoringService->state($innings);
@@ -98,12 +103,15 @@ class ScoringController extends Controller
                 'batting_side' => $isOurs ? 'us' : 'them',
                 'sequence' => $innings->sequence,
             ],
-            'fixture' => $fixture->only([
-                'id',
-                'opponent',
-                'overs',
-                'balls_per_over',
-            ]),
+            'fixture' => [
+                ...$fixture->only([
+                    'id',
+                    'opponent',
+                    'overs',
+                    'balls_per_over',
+                ]),
+                'match_label' => $fixture->matchLabel(),
+            ],
             'team' => $fixture->season->team->only(['id', 'name']),
             'isOurs' => $isOurs,
             'players' => $players,

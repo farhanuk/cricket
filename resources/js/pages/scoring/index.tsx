@@ -90,6 +90,7 @@ type BasePageProps = {
     fixture: {
         id: number;
         opponent: string;
+        match_label: string;
         overs: number;
         balls_per_over: number;
     };
@@ -1132,7 +1133,7 @@ export default function ScoringIndex(props: PageProps) {
 
     return (
         <>
-            <Head title={`Score vs ${fixture.opponent}`} />
+            <Head title={`Score · ${fixture.match_label}`} />
 
             <Dialog
                 open={blockSelectionOpen}

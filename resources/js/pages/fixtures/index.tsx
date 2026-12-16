@@ -16,7 +16,7 @@ import { create, index } from '@/routes/fixtures';
 
 type Fixture = {
     id: number;
-    opponent: string;
+    match_label: string;
     played_at: string | null;
     season?: { id: number; name: string } | null;
 };
@@ -142,7 +142,7 @@ export default function FixturesIndex({
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Date</TableHead>
-                                        <TableHead>Opponent</TableHead>
+                                        <TableHead>Match</TableHead>
                                         <TableHead>Season</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead className="text-right">
@@ -167,7 +167,7 @@ export default function FixturesIndex({
                                                 />
                                             </TableCell>
                                             <TableCell className="font-medium">
-                                                {fixture.opponent}
+                                                {fixture.match_label}
                                             </TableCell>
                                             <TableCell>
                                                 {fixture.season?.name ?? '—'}
@@ -212,7 +212,7 @@ export default function FixturesIndex({
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0 flex-1">
                                                 <p className="truncate text-base font-semibold">
-                                                    {fixture.opponent}
+                                                    {fixture.match_label}
                                                 </p>
                                                 <FixtureDate
                                                     playedAt={fixture.played_at}

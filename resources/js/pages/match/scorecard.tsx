@@ -20,6 +20,7 @@ type Team = {
 type Fixture = {
     id: number;
     opponent: string;
+    match_label: string;
     played_at: string | null;
     venue: string | null;
 };
@@ -215,14 +216,14 @@ export default function MatchScorecard({
 }: PageProps) {
     return (
         <>
-            <Head title={`Scorecard vs ${fixture.opponent}`} />
+            <Head title={`Scorecard · ${fixture.match_label}`} />
 
             <MatchHomeButton fixtureId={fixture.id} />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
                 <div>
                     <h1 className="text-2xl font-semibold tracking-tight">
-                        {team.name} vs {fixture.opponent}
+                        {fixture.match_label}
                     </h1>
                     <p className="text-muted-foreground mt-1 text-sm">
                         {formatDate(fixture.played_at)}

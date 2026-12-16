@@ -14,6 +14,8 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $season_id
+ * @property int|null $home_team_id
+ * @property int|null $away_team_id
  * @property string $opponent
  * @property bool $is_placeholder_opponent
  * @property Carbon|null $played_at
@@ -26,11 +28,13 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Season $season
+ * @property-read Team|null $homeTeam
+ * @property-read Team|null $awayTeam
  * @property-read Collection<int, Selection> $selections
  * @property-read Collection<int, Pair> $pairs
  * @property-read Collection<int, Innings> $innings
  */
-#[Fillable(['season_id', 'opponent', 'is_placeholder_opponent', 'played_at', 'venue', 'overs', 'balls_per_over', 'status', 'first_innings_team_id', 'track_bowling_wickets'])]
+#[Fillable(['season_id', 'home_team_id', 'away_team_id', 'opponent', 'is_placeholder_opponent', 'played_at', 'venue', 'overs', 'balls_per_over', 'status', 'first_innings_team_id', 'track_bowling_wickets'])]
 class Fixture extends Model
 {
     /** @use HasFactory<FixtureFactory> */
@@ -47,9 +51,38 @@ class Fixture extends Model
     /**
      * @return BelongsTo<Team, $this>
      */
+    public function homeTeam(): BelongsTo
+    {
+        return $this->belongsTo(Team::class, 'home_team_id');
+    }
+
+    /**
+     * @return BelongsTo<Team, $this>
+     */
+    public function awayTeam(): BelongsTo
+    {
+        return $this->belongsTo(Team::class, 'away_team_id');
+    }
+
+    /**
+     * @return BelongsTo<Team, $this>
+     */
     public function firstInningsTeam(): BelongsTo
     {
         return $this->belongsTo(Team::class, 'first_innings_team_id');
+    }
+
+    /**
+     * Display label for lists/titles: "Home vs Away" (away falls back to TBC).
+     */
+    public function matchLabel(): string
+    {
+        $this->loadMissing(['homeTeam', 'awayTeam']);
+
+        $home = $this->homeTeam?->name ?? 'TBC';
+        $away = $this->awayTeam?->name ?? 'TBC';
+
+        return "{$home} vs {$away}";
     }
 
     /**

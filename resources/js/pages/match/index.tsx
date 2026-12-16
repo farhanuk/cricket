@@ -28,6 +28,7 @@ type Team = {
 type Fixture = {
     id: number;
     opponent: string;
+    match_label: string;
     overs: number;
     balls_per_over: number;
     first_innings_team_id: number | null;
@@ -127,14 +128,12 @@ export default function MatchIndex({
 
     return (
         <>
-            <Head title={`Match vs ${fixture.opponent}`} />
+            <Head title={fixture.match_label} />
 
             <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>
-                            Delete match vs {fixture.opponent}?
-                        </DialogTitle>
+                        <DialogTitle>Delete {fixture.match_label}?</DialogTitle>
                         <DialogDescription>
                             This deletes the match and its scorecard
                             (selections, pairs, and all recorded balls). Your
@@ -164,7 +163,7 @@ export default function MatchIndex({
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
                 <div className="flex items-start justify-between gap-4">
-                    <Heading title={`vs ${fixture.opponent}`} />
+                    <Heading title={fixture.match_label} />
                     <Button
                         type="button"
                         variant="destructive"

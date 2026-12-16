@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 
 type Fixture = {
     id: number;
-    opponent: string;
+    match_label: string;
     venue: string | null;
     overs: number;
 };
@@ -57,12 +57,12 @@ export default function FixturesSelection({
 
     return (
         <>
-            <Head title={`Select squad vs ${fixture.opponent}`} />
+            <Head title={`Select squad · ${fixture.match_label}`} />
 
             <MatchHomeButton fixtureId={fixture.id} />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <Heading title={`Select squad vs ${fixture.opponent}`} />
+                <Heading title={`Select squad · ${fixture.match_label}`} />
 
                 <p
                     className={cn(

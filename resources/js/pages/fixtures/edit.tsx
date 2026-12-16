@@ -19,28 +19,38 @@ import { Spinner } from '@/components/ui/spinner';
 type SeasonOption = {
     id: number;
     name: string;
+    team_id: number;
+};
+
+type TeamOption = {
+    id: number;
+    name: string;
 };
 
 type Fixture = {
     id: number;
     season_id: number;
-    opponent: string;
+    home_team_id: number | null;
+    away_team_id: number | null;
     is_placeholder_opponent: boolean;
     played_at: string | null;
     venue: string | null;
     overs: number;
     balls_per_over: number;
+    match_label: string;
 };
 
 type PageProps = {
     fixture: Fixture;
     seasons: SeasonOption[];
+    teams: TeamOption[];
 };
 
-export default function FixturesEdit({ fixture, seasons }: PageProps) {
+export default function FixturesEdit({ fixture, seasons, teams }: PageProps) {
     const form = useForm({
         season_id: String(fixture.season_id),
-        opponent: fixture.is_placeholder_opponent ? '' : fixture.opponent,
+        home_team_id: fixture.home_team_id ? String(fixture.home_team_id) : '',
+        away_team_id: fixture.away_team_id ? String(fixture.away_team_id) : '',
         is_placeholder_opponent: fixture.is_placeholder_opponent,
         played_at: fixture.played_at ?? '',
         venue: fixture.venue ?? '',
@@ -48,15 +58,26 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
         balls_per_over: fixture.balls_per_over,
     });
 
+    const setSeason = (value: string) => {
+        form.setData('season_id', value);
+        const season = seasons.find((row) => String(row.id) === value);
+        if (season) {
+            form.setData('home_team_id', String(season.team_id));
+        }
+    };
+
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
         form.transform((data) => ({
             ...data,
             season_id: data.season_id ? Number(data.season_id) : null,
-            opponent: data.is_placeholder_opponent
-                ? data.opponent || null
-                : data.opponent,
+            home_team_id: data.home_team_id ? Number(data.home_team_id) : null,
+            away_team_id: data.is_placeholder_opponent
+                ? null
+                : data.away_team_id
+                  ? Number(data.away_team_id)
+                  : null,
             played_at: data.played_at || null,
             venue: data.venue || null,
         }));
@@ -64,9 +85,7 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
         form.put(`/fixtures/${fixture.id}`);
     };
 
-    const heading = fixture.is_placeholder_opponent
-        ? 'Edit placeholder fixture'
-        : `Edit vs ${fixture.opponent}`;
+    const heading = `Edit ${fixture.match_label}`;
 
     return (
         <>
@@ -80,9 +99,7 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
                         <Label htmlFor="season_id">Season</Label>
                         <Select
                             value={form.data.season_id || undefined}
-                            onValueChange={(value) =>
-                                form.setData('season_id', value)
-                            }
+                            onValueChange={setSeason}
                         >
                             <SelectTrigger id="season_id" className="w-full">
                                 <SelectValue placeholder="Select a season" />
@@ -101,20 +118,49 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
                         <InputError message={form.errors.season_id} />
                     </div>
 
+                    <div className="grid gap-2">
+                        <Label htmlFor="home_team_id">Home team</Label>
+                        <Select
+                            value={form.data.home_team_id || undefined}
+                            onValueChange={(value) =>
+                                form.setData('home_team_id', value)
+                            }
+                        >
+                            <SelectTrigger id="home_team_id" className="w-full">
+                                <SelectValue placeholder="Select home team" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {teams.map((team) => (
+                                    <SelectItem
+                                        key={team.id}
+                                        value={String(team.id)}
+                                    >
+                                        {team.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={form.errors.home_team_id} />
+                    </div>
+
                     <div className="flex items-start gap-3 rounded-lg border p-3">
                         <Checkbox
                             id="is_placeholder_opponent"
                             checked={form.data.is_placeholder_opponent}
-                            onCheckedChange={(checked) =>
+                            onCheckedChange={(checked) => {
+                                const isPlaceholder = checked === true;
                                 form.setData(
                                     'is_placeholder_opponent',
-                                    checked === true,
-                                )
-                            }
+                                    isPlaceholder,
+                                );
+                                if (isPlaceholder) {
+                                    form.setData('away_team_id', '');
+                                }
+                            }}
                         />
                         <div className="grid gap-1">
                             <Label htmlFor="is_placeholder_opponent">
-                                Opponent is a placeholder (doesn&apos;t count
+                                Away team is a placeholder (doesn&apos;t count
                                 toward standings)
                             </Label>
                             <p className="text-muted-foreground text-sm">
@@ -125,20 +171,41 @@ export default function FixturesEdit({ fixture, seasons }: PageProps) {
                     </div>
                     <InputError message={form.errors.is_placeholder_opponent} />
 
-                    {!form.data.is_placeholder_opponent && (
-                        <div className="grid gap-2">
-                            <Label htmlFor="opponent">Opponent</Label>
-                            <Input
-                                id="opponent"
-                                value={form.data.opponent}
-                                onChange={(event) =>
-                                    form.setData('opponent', event.target.value)
-                                }
-                                required
-                            />
-                            <InputError message={form.errors.opponent} />
-                        </div>
-                    )}
+                    <div className="grid gap-2">
+                        <Label htmlFor="away_team_id">Away team</Label>
+                        <Select
+                            value={form.data.away_team_id || undefined}
+                            onValueChange={(value) =>
+                                form.setData('away_team_id', value)
+                            }
+                            disabled={form.data.is_placeholder_opponent}
+                        >
+                            <SelectTrigger
+                                id="away_team_id"
+                                className="w-full"
+                                disabled={form.data.is_placeholder_opponent}
+                            >
+                                <SelectValue
+                                    placeholder={
+                                        form.data.is_placeholder_opponent
+                                            ? 'TBC'
+                                            : 'Select away team'
+                                    }
+                                />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {teams.map((team) => (
+                                    <SelectItem
+                                        key={team.id}
+                                        value={String(team.id)}
+                                    >
+                                        {team.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <InputError message={form.errors.away_team_id} />
+                    </div>
 
                     <div className="grid gap-2">
                         <Label htmlFor="played_at">Date</Label>

@@ -87,10 +87,12 @@ it('blocks season managers from season management routes', function () {
 it('requires a valid season_id when creating a fixture and stores it', function () {
     $admin = User::factory()->superAdmin()->create();
     $season = Season::factory()->create();
+    $away = Team::factory()->create(['name' => 'Rivals CC']);
 
     $this->actingAs($admin)
         ->post(route('fixtures.store'), [
-            'opponent' => 'Rivals CC',
+            'home_team_id' => $season->team_id,
+            'away_team_id' => $away->id,
             'played_at' => '2026-04-01',
             'venue' => 'Home ground',
             'overs' => 12,
@@ -101,7 +103,8 @@ it('requires a valid season_id when creating a fixture and stores it', function 
     $this->actingAs($admin)
         ->post(route('fixtures.store'), [
             'season_id' => $season->id,
-            'opponent' => 'Rivals CC',
+            'home_team_id' => $season->team_id,
+            'away_team_id' => $away->id,
             'played_at' => '2026-04-01',
             'venue' => 'Home ground',
             'overs' => 12,
@@ -112,5 +115,7 @@ it('requires a valid season_id when creating a fixture and stores it', function 
     $fixture = Fixture::query()->where('opponent', 'Rivals CC')->first();
 
     expect($fixture)->not->toBeNull()
-        ->and($fixture->season_id)->toBe($season->id);
+        ->and($fixture->season_id)->toBe($season->id)
+        ->and($fixture->home_team_id)->toBe($season->team_id)
+        ->and($fixture->away_team_id)->toBe($away->id);
 });

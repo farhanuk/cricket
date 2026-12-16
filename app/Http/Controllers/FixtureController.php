@@ -7,6 +7,7 @@ use App\Http\Requests\UpdateFixtureRequest;
 use App\Models\Fixture;
 use App\Models\Player;
 use App\Models\Season;
+use App\Models\Team;
 use App\Support\SeasonAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +28,7 @@ class FixtureController extends Controller
         $selectedSeasonId = SeasonAccess::resolveFixtureSeasonFilter($request, $user, $seasons);
 
         $fixturesQuery = Fixture::query()
-            ->with('season:id,name')
+            ->with(['season:id,name', 'homeTeam:id,name', 'awayTeam:id,name'])
             ->orderByRaw('played_at IS NULL, played_at DESC');
 
         SeasonAccess::constrainFixtures($fixturesQuery, $user);
@@ -36,8 +37,16 @@ class FixtureController extends Controller
             $fixturesQuery->where('season_id', $selectedSeasonId);
         }
 
+        $fixtures = $fixturesQuery->get()->map(fn (Fixture $fixture) => [
+            'id' => $fixture->id,
+            'played_at' => $fixture->played_at,
+            'season' => $fixture->season?->only(['id', 'name']),
+            'match_label' => $fixture->matchLabel(),
+            'is_placeholder_opponent' => $fixture->is_placeholder_opponent,
+        ]);
+
         return Inertia::render('fixtures/index', [
-            'fixtures' => $fixturesQuery->get(),
+            'fixtures' => $fixtures,
             'seasons' => $seasons->map->only(['id', 'name'])->values(),
             'selectedSeasonId' => $selectedSeasonId,
             'allowAllSeasons' => $user->isSuperAdmin() || $seasons->count() > 1,
@@ -52,8 +61,10 @@ class FixtureController extends Controller
         $seasons = $this->seasonOptions($request);
 
         return Inertia::render('fixtures/create', [
-            'seasons' => $seasons,
+            'seasons' => $seasons->map->only(['id', 'name', 'team_id'])->values(),
+            'teams' => $this->teamOptions(),
             'defaultSeasonId' => $seasons->first()?->id,
+            'defaultHomeTeamId' => $seasons->first()?->team_id,
         ]);
     }
 
@@ -83,18 +94,23 @@ class FixtureController extends Controller
     {
         SeasonAccess::authorizeFixture($request->user(), $fixture);
 
+        $fixture->loadMissing(['homeTeam:id,name', 'awayTeam:id,name', 'season:id,name,team_id']);
+
         return Inertia::render('fixtures/edit', [
             'fixture' => [
                 'id' => $fixture->id,
                 'season_id' => $fixture->season_id,
-                'opponent' => $fixture->opponent,
+                'home_team_id' => $fixture->home_team_id,
+                'away_team_id' => $fixture->away_team_id,
                 'is_placeholder_opponent' => $fixture->is_placeholder_opponent,
                 'played_at' => $fixture->played_at?->toDateString(),
                 'venue' => $fixture->venue,
                 'overs' => $fixture->overs,
                 'balls_per_over' => $fixture->balls_per_over,
+                'match_label' => $fixture->matchLabel(),
             ],
-            'seasons' => $this->seasonOptions($request),
+            'seasons' => $this->seasonOptions($request)->map->only(['id', 'name', 'team_id'])->values(),
+            'teams' => $this->teamOptions(),
         ]);
     }
 
@@ -134,8 +150,15 @@ class FixtureController extends Controller
             $playersQuery->whereRaw('0 = 1');
         }
 
+        $fixture->loadMissing(['homeTeam:id,name', 'awayTeam:id,name']);
+
         return Inertia::render('fixtures/selection', [
-            'fixture' => $fixture->only('id', 'opponent', 'venue', 'overs'),
+            'fixture' => [
+                'id' => $fixture->id,
+                'venue' => $fixture->venue,
+                'overs' => $fixture->overs,
+                'match_label' => $fixture->matchLabel(),
+            ],
             'players' => $playersQuery->get(['id', 'name', 'squad_number']),
             'selectedIds' => $fixture->selections()->pluck('player_id'),
         ]);
@@ -175,8 +198,13 @@ class FixtureController extends Controller
 
         $selectedPlayerIds = $fixture->selections()->pluck('player_id');
 
+        $fixture->loadMissing(['homeTeam:id,name', 'awayTeam:id,name']);
+
         return Inertia::render('fixtures/pairs', [
-            'fixture' => $fixture->only('id', 'opponent'),
+            'fixture' => [
+                'id' => $fixture->id,
+                'match_label' => $fixture->matchLabel(),
+            ],
             'players' => Player::query()
                 ->whereIn('id', $selectedPlayerIds)
                 ->orderBy('squad_number')
@@ -259,5 +287,17 @@ class FixtureController extends Controller
     protected function seasonOptions(Request $request)
     {
         return SeasonAccess::seasonsFor($request->user());
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, array{id: int, name: string}>
+     */
+    protected function teamOptions()
+    {
+        return Team::query()
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map->only(['id', 'name'])
+            ->values();
     }
 }

@@ -18,7 +18,7 @@ import { cn } from '@/lib/utils';
 
 type Fixture = {
     id: number;
-    opponent: string;
+    match_label: string;
 };
 
 type Player = {
@@ -130,12 +130,12 @@ export default function FixturesPairs({ fixture, players, pairs }: PageProps) {
 
     return (
         <>
-            <Head title={`Batting pairs vs ${fixture.opponent}`} />
+            <Head title={`Batting pairs · ${fixture.match_label}`} />
 
             <MatchHomeButton fixtureId={fixture.id} />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <Heading title={`Batting pairs vs ${fixture.opponent}`} />
+                <Heading title={`Batting pairs · ${fixture.match_label}`} />
 
                 <form onSubmit={submit} className="max-w-xl space-y-6">
                     <div className="space-y-4">

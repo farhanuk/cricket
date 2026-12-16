@@ -2,12 +2,15 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesFixtureTeams;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateFixtureRequest extends FormRequest
 {
+    use ValidatesFixtureTeams;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -15,13 +18,7 @@ class UpdateFixtureRequest extends FormRequest
     {
         return [
             'season_id' => ['required', 'integer', Rule::exists('seasons', 'id')],
-            'is_placeholder_opponent' => ['sometimes', 'boolean'],
-            'opponent' => [
-                Rule::requiredIf(fn (): bool => ! $this->boolean('is_placeholder_opponent')),
-                'nullable',
-                'string',
-                'max:255',
-            ],
+            ...$this->fixtureTeamRules(),
             'played_at' => ['nullable', 'date'],
             'venue' => ['nullable', 'string', 'max:255'],
             'overs' => ['required', 'integer', 'min:1', 'max:50'],
@@ -31,9 +28,7 @@ class UpdateFixtureRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'is_placeholder_opponent' => $this->boolean('is_placeholder_opponent'),
-        ]);
+        $this->prepareFixtureTeamValidation();
     }
 
     /**
@@ -47,12 +42,6 @@ class UpdateFixtureRequest extends FormRequest
             return $validated;
         }
 
-        if ($validated['is_placeholder_opponent'] ?? false) {
-            $validated['opponent'] = filled($validated['opponent'] ?? null)
-                ? trim((string) $validated['opponent'])
-                : 'Placeholder';
-        }
-
-        return $validated;
+        return $this->finalizeFixtureTeamFields($validated);
     }
 }
