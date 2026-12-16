@@ -147,6 +147,14 @@ it('excludes placeholder opponent fixtures from public standings', function () {
             'tied' => 0,
             'points' => 2,
         ],
+        [
+            'team' => 'Rivals CC',
+            'played' => 1,
+            'won' => 0,
+            'lost' => 1,
+            'tied' => 0,
+            'points' => 0,
+        ],
     ]);
 
     $this->get(route('home', ['season' => $season->id]))
@@ -227,5 +235,5 @@ it('narrows public leaderboards when a team filter is applied', function () {
             ->has('batting', 1)
             ->where('batting.0.player', 'Alpha Bat')
             ->has('teams', 2)
-            ->has('standings', 2));
+            ->has('standings', 0));
 });

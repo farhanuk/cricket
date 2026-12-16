@@ -247,3 +247,145 @@ test('team record counts a win and a tie from completed fixtures', function () {
         'tied' => 1,
     ]);
 });
+
+test('leaderboards and standings include both teams from a completed head-to-head fixture', function () {
+    $home = Team::factory()->create(['name' => 'Home XI']);
+    $away = Team::factory()->create(['name' => 'Away XI']);
+    $season = Season::factory()->for($home)->create();
+
+    $homeBatter = Player::factory()->for($home)->create(['name' => 'Home Batter']);
+    $awayBatter = Player::factory()->for($away)->create(['name' => 'Away Batter']);
+    $homeBowler = Player::factory()->for($home)->create(['name' => 'Home Bowler']);
+    $awayBowler = Player::factory()->for($away)->create(['name' => 'Away Bowler']);
+
+    $fixture = Fixture::factory()->for($season)->create([
+        'home_team_id' => $home->id,
+        'away_team_id' => $away->id,
+        'first_innings_team_id' => $home->id,
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+
+    $homeInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $home->id,
+        'sequence' => 1,
+    ]);
+    $awayInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $away->id,
+        'sequence' => 2,
+    ]);
+
+    $scoring = statsScoringService();
+    $scoring->record($homeInnings, ['striker_id' => $homeBatter->id, 'runs' => 50]);
+    $scoring->record($awayInnings, [
+        'striker_id' => $awayBatter->id,
+        'bowler_id' => $homeBowler->id,
+        'runs' => 30,
+    ]);
+    $scoring->record($homeInnings, [
+        'striker_id' => $homeBatter->id,
+        'bowler_id' => $awayBowler->id,
+        'runs' => 0,
+    ]);
+    $homeInnings->update(['completed_at' => now()]);
+    $awayInnings->update(['completed_at' => now()]);
+
+    $stats = statsTestService();
+
+    $battingPlayers = collect($stats->battingLeaderboard($season))->pluck('player')->sort()->values()->all();
+    expect($battingPlayers)->toBe(['Away Batter', 'Home Batter']);
+
+    $bowlingPlayers = collect($stats->bowlingLeaderboard($season))->pluck('player')->sort()->values()->all();
+    expect($bowlingPlayers)->toBe(['Away Bowler', 'Home Bowler']);
+
+    $standings = collect($stats->standings($season))->keyBy('team');
+    expect($standings['Home XI'])->toMatchArray([
+        'played' => 1,
+        'won' => 1,
+        'lost' => 0,
+        'tied' => 0,
+        'points' => 2,
+    ]);
+    expect($standings['Away XI'])->toMatchArray([
+        'played' => 1,
+        'won' => 0,
+        'lost' => 1,
+        'tied' => 0,
+        'points' => 0,
+    ]);
+
+    $allTimeBatting = collect($stats->battingLeaderboard())->pluck('player')->sort()->values()->all();
+    expect($allTimeBatting)->toBe(['Away Batter', 'Home Batter']);
+});
+
+test('guest players are excluded from leaderboards but the fixture still counts in standings', function () {
+    $home = Team::factory()->create(['name' => 'Club A']);
+    $away = Team::factory()->create(['name' => 'Club B']);
+    $season = Season::factory()->for($home)->create();
+
+    $real = Player::factory()->for($home)->create(['name' => 'Real Hero']);
+    $guest = Player::factory()->for($home)->guest()->create(['name' => 'Guest Hero']);
+    $awayBowler = Player::factory()->for($away)->create(['name' => 'Away Bowler']);
+
+    $fixture = Fixture::factory()->for($season)->create([
+        'home_team_id' => $home->id,
+        'away_team_id' => $away->id,
+        'first_innings_team_id' => $home->id,
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+
+    $homeInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $home->id,
+        'sequence' => 1,
+    ]);
+    $awayInnings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $away->id,
+        'sequence' => 2,
+    ]);
+
+    $scoring = statsScoringService();
+    $scoring->record($homeInnings, ['striker_id' => $real->id, 'runs' => 10]);
+    $scoring->record($homeInnings, ['striker_id' => $guest->id, 'runs' => 40]);
+    $scoring->record($awayInnings, ['bowler_id' => $guest->id, 'runs' => 20]);
+    $scoring->record($awayInnings, ['striker_id' => null, 'bowler_id' => $awayBowler->id, 'runs' => 20]);
+    $homeInnings->update(['completed_at' => now()]);
+    $awayInnings->update(['completed_at' => now()]);
+
+    $stats = statsTestService();
+
+    expect(collect($stats->battingLeaderboard($season))->pluck('player')->all())->toBe(['Real Hero'])
+        ->and(collect($stats->bowlingLeaderboard($season))->pluck('player')->all())->toBe(['Away Bowler'])
+        ->and($stats->teamRecord($season))->toMatchArray([
+            'played' => 1,
+            'won' => 1,
+            'lost' => 0,
+            'tied' => 0,
+        ]);
+});
+
+test('legacy fixtures with a null away team do not break standings or leaderboards', function () {
+    $team = Team::factory()->create();
+    $season = Season::factory()->for($team)->create();
+    $player = Player::factory()->for($team)->create(['name' => 'Solo Batter']);
+
+    $legacy = Fixture::factory()->for($season)->create([
+        'home_team_id' => $team->id,
+        'away_team_id' => null,
+        'is_placeholder_opponent' => false,
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+
+    $innings = Innings::factory()->for($legacy)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 1,
+    ]);
+    statsScoringService()->record($innings, ['striker_id' => $player->id, 'runs' => 7]);
+
+    $stats = statsTestService();
+
+    expect($stats->standings($season))->toBe([])
+        ->and($stats->battingLeaderboard($season))->toHaveCount(1)
+        ->and($stats->battingLeaderboard($season)[0]['runs'])->toBe(7);
+});
