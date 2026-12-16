@@ -52,6 +52,7 @@ type InningsCard = {
     total_runs: number;
     wickets: number;
     is_complete: boolean;
+    batting_individual_recorded: boolean;
     batting: BattingRow[];
     bowling: BowlingRow[];
 };
@@ -99,7 +100,26 @@ function resultHeadline(
     return 'Match tied';
 }
 
-function BattingTable({ rows }: { rows: BattingRow[] }) {
+function BattingTable({
+    rows,
+    individualRecorded,
+    totalRuns,
+}: {
+    rows: BattingRow[];
+    individualRecorded: boolean;
+    totalRuns: number;
+}) {
+    if (!individualRecorded) {
+        return (
+            <div className="space-y-1">
+                <p className="text-sm font-medium">Team total: {totalRuns}</p>
+                <p className="text-muted-foreground text-sm">
+                    Individual batting not recorded
+                </p>
+            </div>
+        );
+    }
+
     if (rows.length === 0) {
         return <p className="text-muted-foreground text-sm">No batters yet</p>;
     }
@@ -280,7 +300,13 @@ export default function MatchScorecard({
                                         <h3 className="mb-2 text-sm font-semibold">
                                             Batting — {entry.batting_side_name}
                                         </h3>
-                                        <BattingTable rows={entry.batting} />
+                                        <BattingTable
+                                            rows={entry.batting}
+                                            individualRecorded={
+                                                entry.batting_individual_recorded
+                                            }
+                                            totalRuns={entry.total_runs}
+                                        />
                                     </div>
                                     <div>
                                         <h3 className="mb-2 text-sm font-semibold">

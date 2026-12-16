@@ -21,8 +21,12 @@ function matchFlowService(): ScoringService
 function createMatchFixtureSetup(): array
 {
     $team = Team::factory()->create();
+    $away = Team::factory()->create(['name' => 'Opposition']);
     $season = Season::factory()->for($team)->create();
     $fixture = Fixture::factory()->for($season)->create([
+        'home_team_id' => $team->id,
+        'away_team_id' => $away->id,
+        'opponent' => 'Opposition',
         'overs' => 12,
         'balls_per_over' => 6,
     ]);
@@ -46,11 +50,13 @@ function createMatchFixtureSetup(): array
         ]);
     }
 
-    return compact('fixture', 'players', 'team');
+    return compact('fixture', 'players', 'team', 'away');
 }
 
 function createBothInnings(Fixture $fixture, Team $team, string $batsFirst): void
 {
+    $awayId = $fixture->away_team_id;
+
     if ($batsFirst === 'us') {
         $fixture->update(['first_innings_team_id' => $team->id]);
 
@@ -60,14 +66,14 @@ function createBothInnings(Fixture $fixture, Team $team, string $batsFirst): voi
         ]);
 
         Innings::factory()->for($fixture)->create([
-            'batting_team_id' => null,
+            'batting_team_id' => $awayId,
             'sequence' => 2,
         ]);
     } else {
-        $fixture->update(['first_innings_team_id' => null]);
+        $fixture->update(['first_innings_team_id' => $awayId]);
 
         Innings::factory()->for($fixture)->create([
-            'batting_team_id' => null,
+            'batting_team_id' => $awayId,
             'sequence' => 1,
         ]);
 
@@ -79,7 +85,7 @@ function createBothInnings(Fixture $fixture, Team $team, string $batsFirst): voi
 }
 
 test('start with bats_first them creates opposition first innings and ours second', function () {
-    ['fixture' => $fixture, 'team' => $team] = createMatchFixtureSetup();
+    ['fixture' => $fixture, 'team' => $team, 'away' => $away] = createMatchFixtureSetup();
     $user = User::factory()->superAdmin()->create();
 
     $this->actingAs($user)
@@ -89,16 +95,16 @@ test('start with bats_first them creates opposition first innings and ours secon
     $fixture->refresh();
     $innings = $fixture->innings()->orderBy('sequence')->get();
 
-    expect($fixture->first_innings_team_id)->toBeNull()
+    expect($fixture->first_innings_team_id)->toBe($away->id)
         ->and($innings)->toHaveCount(2)
         ->and($innings[0]->sequence)->toBe(1)
-        ->and($innings[0]->batting_team_id)->toBeNull()
+        ->and($innings[0]->batting_team_id)->toBe($away->id)
         ->and($innings[1]->sequence)->toBe(2)
         ->and($innings[1]->batting_team_id)->toBe($team->id);
 });
 
 test('start with bats_first us creates our first innings and opposition second', function () {
-    ['fixture' => $fixture, 'team' => $team] = createMatchFixtureSetup();
+    ['fixture' => $fixture, 'team' => $team, 'away' => $away] = createMatchFixtureSetup();
     $user = User::factory()->superAdmin()->create();
 
     $this->actingAs($user)
@@ -113,7 +119,7 @@ test('start with bats_first us creates our first innings and opposition second',
         ->and($innings[0]->sequence)->toBe(1)
         ->and($innings[0]->batting_team_id)->toBe($team->id)
         ->and($innings[1]->sequence)->toBe(2)
-        ->and($innings[1]->batting_team_id)->toBeNull();
+        ->and($innings[1]->batting_team_id)->toBe($away->id);
 });
 
 test('an opposition innings delivery stores bowler_id and null striker_id and pair_id', function () {

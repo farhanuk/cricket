@@ -34,37 +34,39 @@ class ScoringController extends Controller
                 'bats_first' => ['required', Rule::in(['us', 'them'])],
             ]);
 
-            $teamId = $fixture->season->team_id;
+            $homeTeamId = $fixture->home_team_id ?? $fixture->season->team_id;
+            $awayTeamId = $fixture->away_team_id;
+            // Scoring UI still sends us/them relative to the season team.
+            $usTeamId = $fixture->season->team_id ?? $homeTeamId;
+            $themTeamId = $awayTeamId;
+
+            if ($themTeamId === null && $homeTeamId !== null && $homeTeamId !== $usTeamId) {
+                $themTeamId = $homeTeamId;
+            }
 
             if ($validated['bats_first'] === 'us') {
-                $fixture->update(['first_innings_team_id' => $teamId]);
-
-                Innings::create([
-                    'fixture_id' => $fixture->id,
-                    'batting_team_id' => $teamId,
-                    'sequence' => 1,
-                ]);
-
-                Innings::create([
-                    'fixture_id' => $fixture->id,
-                    'batting_team_id' => null,
-                    'sequence' => 2,
-                ]);
+                $firstTeamId = $usTeamId;
+                $secondTeamId = $themTeamId;
             } else {
-                $fixture->update(['first_innings_team_id' => null]);
-
-                Innings::create([
-                    'fixture_id' => $fixture->id,
-                    'batting_team_id' => null,
-                    'sequence' => 1,
-                ]);
-
-                Innings::create([
-                    'fixture_id' => $fixture->id,
-                    'batting_team_id' => $teamId,
-                    'sequence' => 2,
-                ]);
+                $firstTeamId = $themTeamId;
+                $secondTeamId = $usTeamId;
             }
+
+            $fixture->update([
+                'first_innings_team_id' => $firstTeamId,
+            ]);
+
+            Innings::create([
+                'fixture_id' => $fixture->id,
+                'batting_team_id' => $firstTeamId,
+                'sequence' => 1,
+            ]);
+
+            Innings::create([
+                'fixture_id' => $fixture->id,
+                'batting_team_id' => $secondTeamId,
+                'sequence' => 2,
+            ]);
         }
 
         $innings = $fixture->innings()->orderBy('sequence')->firstOrFail();

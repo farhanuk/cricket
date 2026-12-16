@@ -86,6 +86,59 @@ class Fixture extends Model
     }
 
     /**
+     * Name of the team batting in an innings (falls back to opponent string / TBC).
+     */
+    public function battingSideName(Innings $innings): string
+    {
+        $innings->loadMissing('battingTeam');
+
+        if ($innings->battingTeam !== null) {
+            return $innings->battingTeam->name;
+        }
+
+        if ($innings->isOurs()) {
+            $this->loadMissing(['homeTeam', 'season.team']);
+
+            return $this->homeTeam?->name
+                ?? $this->season?->team?->name
+                ?? 'TBC';
+        }
+
+        $this->loadMissing('awayTeam');
+
+        return $this->awayTeam?->name ?? ($this->opponent !== '' ? $this->opponent : 'TBC');
+    }
+
+    /**
+     * Name of the bowling side for an innings (the other fixture team).
+     */
+    public function bowlingSideName(Innings $innings): string
+    {
+        $this->loadMissing(['homeTeam', 'awayTeam', 'season.team']);
+
+        $battingId = $innings->batting_team_id;
+
+        if ($battingId !== null) {
+            if ($this->home_team_id !== null && $battingId === $this->home_team_id) {
+                return $this->awayTeam?->name ?? 'TBC';
+            }
+
+            if ($this->away_team_id !== null && $battingId === $this->away_team_id) {
+                return $this->homeTeam?->name ?? 'TBC';
+            }
+        }
+
+        // Legacy fallback relative to season team.
+        if ($innings->isOurs()) {
+            return $this->awayTeam?->name ?? ($this->opponent !== '' ? $this->opponent : 'TBC');
+        }
+
+        return $this->homeTeam?->name
+            ?? $this->season?->team?->name
+            ?? 'TBC';
+    }
+
+    /**
      * @return HasMany<Selection, $this>
      */
     public function selections(): HasMany

@@ -19,7 +19,15 @@ function createCompletedRecordFixture(
 ): void {
     $scoring = app(ScoringService::class);
 
-    $fixture->update(['first_innings_team_id' => $team->id]);
+    $away = $fixture->awayTeam
+        ?? Team::query()->find($fixture->away_team_id)
+        ?? Team::factory()->create(['name' => $fixture->opponent ?: 'Opposition']);
+
+    $fixture->update([
+        'first_innings_team_id' => $team->id,
+        'home_team_id' => $fixture->home_team_id ?? $team->id,
+        'away_team_id' => $fixture->away_team_id ?? $away->id,
+    ]);
 
     $ourInnings = Innings::factory()->for($fixture)->create([
         'batting_team_id' => $team->id,
@@ -27,7 +35,7 @@ function createCompletedRecordFixture(
     ]);
 
     $oppInnings = Innings::factory()->for($fixture)->create([
-        'batting_team_id' => null,
+        'batting_team_id' => $fixture->fresh()->away_team_id,
         'sequence' => 2,
     ]);
 

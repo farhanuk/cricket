@@ -316,9 +316,21 @@ class StatsService
                 }
             }
 
+            if ($seasonRow->team_id === null) {
+                $seasonRow->refresh();
+            }
+
+            $seasonTeamId = $seasonRow->team_id;
+
+            if ($seasonTeamId === null) {
+                continue;
+            }
+
+            // Our bowling = the other team's batting innings (never null-as-opposition).
             $inningsList = Innings::query()
                 ->whereHas('fixture', fn ($query) => $query->where('season_id', $seasonRow->id))
-                ->whereNull('batting_team_id')
+                ->whereNotNull('batting_team_id')
+                ->where('batting_team_id', '!=', $seasonTeamId)
                 ->with(['deliveries.bowler', 'fixture'])
                 ->get();
 

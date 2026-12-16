@@ -35,14 +35,21 @@ function createPublicCompletedFixture(
     ]);
 
     $scoring = app(ScoringService::class);
-    $fixture->update(['first_innings_team_id' => $team->id]);
+    $away = Team::factory()->create([
+        'name' => $placeholder ? 'Placeholder Opp' : 'Rivals CC',
+    ]);
+    $fixture->update([
+        'first_innings_team_id' => $team->id,
+        'home_team_id' => $team->id,
+        'away_team_id' => $away->id,
+    ]);
 
     $ourInnings = Innings::factory()->for($fixture)->create([
         'batting_team_id' => $team->id,
         'sequence' => 1,
     ]);
     $oppInnings = Innings::factory()->for($fixture)->create([
-        'batting_team_id' => null,
+        'batting_team_id' => $away->id,
         'sequence' => 2,
     ]);
 

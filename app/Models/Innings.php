@@ -86,4 +86,12 @@ class Innings extends Model
 
         return $teamId !== null && $this->batting_team_id === $teamId;
     }
+
+    /**
+     * Whether any delivery has a recorded striker (vs legacy team-total-only innings).
+     */
+    public function hasIndividualBatting(): bool
+    {
+        return $this->deliveries()->whereNotNull('striker_id')->exists();
+    }
 }

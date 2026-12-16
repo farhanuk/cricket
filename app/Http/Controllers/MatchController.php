@@ -25,12 +25,13 @@ class MatchController extends Controller
             'homeTeam:id,name',
             'awayTeam:id,name',
             'innings' => fn ($query) => $query->orderBy('sequence'),
+            'innings.battingTeam:id,name',
         ]);
 
         $selectedPlayersCount = $fixture->selections()->count();
         $team = $fixture->season->team;
 
-        $inningsSummaries = $fixture->innings->map(function ($innings) use ($fixture, $team, $scoringService) {
+        $inningsSummaries = $fixture->innings->map(function ($innings) use ($fixture, $scoringService) {
             $state = $scoringService->state($innings);
 
             return [
@@ -38,7 +39,7 @@ class MatchController extends Controller
                 'sequence' => $innings->sequence,
                 'batting_team_id' => $innings->batting_team_id,
                 'is_ours' => $innings->isOurs(),
-                'batting_side_name' => $innings->isOurs() ? $team->name : $fixture->opponent,
+                'batting_side_name' => $fixture->battingSideName($innings),
                 'total_runs' => $state['total_runs'],
                 'wickets' => $state['wickets'],
                 'is_complete' => $state['is_complete'],
@@ -85,21 +86,26 @@ class MatchController extends Controller
             'homeTeam:id,name',
             'awayTeam:id,name',
             'innings' => fn ($query) => $query->orderBy('sequence'),
+            'innings.battingTeam:id,name',
         ]);
 
         $team = $fixture->season->team;
 
-        $inningsCards = $fixture->innings->map(function ($innings) use ($fixture, $team, $scoringService, $statsService) {
+        $inningsCards = $fixture->innings->map(function ($innings) use ($fixture, $scoringService, $statsService) {
             $state = $scoringService->state($innings);
+            $batting = $statsService->battingCard($innings);
+            $individualRecorded = $innings->hasIndividualBatting();
 
             return [
                 'sequence' => $innings->sequence,
-                'batting_side_name' => $innings->isOurs() ? $team->name : $fixture->opponent,
-                'bowling_side_name' => $innings->isOurs() ? $fixture->opponent : $team->name,
+                'batting_team_id' => $innings->batting_team_id,
+                'batting_side_name' => $fixture->battingSideName($innings),
+                'bowling_side_name' => $fixture->bowlingSideName($innings),
                 'total_runs' => $state['total_runs'],
                 'wickets' => $state['wickets'],
                 'is_complete' => $state['is_complete'],
-                'batting' => $statsService->battingCard($innings),
+                'batting_individual_recorded' => $individualRecorded,
+                'batting' => $individualRecorded ? $batting : [],
                 'bowling' => $statsService->bowlingCard($innings),
             ];
         });

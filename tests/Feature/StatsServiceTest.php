@@ -46,7 +46,12 @@ function createSeasonWithFixtures(): array
 
 function createCompletedFixture(Fixture $fixture, Team $team, int $ourTotal, int $oppTotal): void
 {
-    $fixture->update(['first_innings_team_id' => $team->id]);
+    $away = Team::factory()->create();
+    $fixture->update([
+        'first_innings_team_id' => $team->id,
+        'home_team_id' => $fixture->home_team_id ?? $team->id,
+        'away_team_id' => $fixture->away_team_id ?? $away->id,
+    ]);
 
     $ourInnings = Innings::factory()->for($fixture)->create([
         'batting_team_id' => $team->id,
@@ -54,7 +59,7 @@ function createCompletedFixture(Fixture $fixture, Team $team, int $ourTotal, int
     ]);
 
     $oppInnings = Innings::factory()->for($fixture)->create([
-        'batting_team_id' => null,
+        'batting_team_id' => $fixture->away_team_id,
         'sequence' => 2,
     ]);
 

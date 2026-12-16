@@ -43,7 +43,10 @@ it('excludes guest players from season and all-time batting and bowling leaderbo
     $real = Player::factory()->for($team)->create(['name' => 'Real Batter']);
     $guest = Player::factory()->for($team)->guest(1)->create();
 
+    $away = Team::factory()->create(['name' => 'Opposition']);
     $fixture = Fixture::factory()->for($season)->create([
+        'home_team_id' => $team->id,
+        'away_team_id' => $away->id,
         'overs' => 12,
         'balls_per_over' => 6,
     ]);
@@ -53,7 +56,7 @@ it('excludes guest players from season and all-time batting and bowling leaderbo
         'sequence' => 1,
     ]);
     $oppInnings = Innings::factory()->for($fixture)->create([
-        'batting_team_id' => null,
+        'batting_team_id' => $away->id,
         'sequence' => 2,
     ]);
 
