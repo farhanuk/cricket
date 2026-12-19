@@ -41,41 +41,53 @@ Stumped is an app for scoring and running an indoor 8-a-side pairs-format cricke
 
 ## Deployment
 
-Production uses **Node 22 locally** for the frontend; the server only runs PHP (Cloudways ships Node v20, which is too old for **vite-plus**). Build assets on your machine and ship them; pull PHP code separately.
+The server runs **PHP only** (Cloudways Node v20 is too old for **vite-plus**). Frontend assets are built on **Node 22** in CI or locally, then copied to production.
 
-### One-time local setup
+### Primary: GitHub Actions (push to `main`)
 
-Copy `.deploy.env.example` to **`.deploy.env`** (gitignored) and set:
+Workflow: [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)
 
-| Key                       | Purpose                                                |
-| ------------------------- | ------------------------------------------------------ |
-| `DEPLOY_SSH`              | SSH target, e.g. `user@server-ip`                      |
-| `DEPLOY_REMOTE_BUILD_DIR` | Remote build folder, e.g. `~/public_html/public/build` |
+On every push to **`main`** (and via **Actions → deploy → Run workflow**), the runner:
 
-### Ship a release
+1. Installs PHP 8.4 + Composer and Node 22 + `npm ci`
+2. Runs **`php artisan test`** and **`npm run test:js`** — deploy stops if either fails
+3. Runs **`npm run build`**
+4. SSHs to Cloudways, clears `public/build`, **rsyncs** the repo (including `public/build`) without `--delete`, excluding `.env`, `storage/`, SQLite files, `vendor`, etc.
+5. SSHs and runs **`bash deploy.sh`** (Composer prod install, SQLite backup under `storage/db-backups/`, migrate, `optimize:clear`)
 
-1. **Commit and push** your branch (or merge to the branch Cloudways deploys).
+Add these **repository secrets** (Settings → Secrets and variables → Actions):
 
-2. **Local — build and upload assets** (requires Node 22):
+| Secret            | Purpose                                           |
+| ----------------- | ------------------------------------------------- |
+| `SSH_PRIVATE_KEY` | Private key for SSH (PEM), matching a server user |
+| `SSH_HOST`        | Server hostname or IP                             |
+| `SSH_USER`        | SSH username (e.g. Cloudways master user)         |
+| `DEPLOY_PATH`     | App root **under** `~`, e.g. `public_html`        |
+
+`DEPLOY_PATH` must match the directory where `deploy.sh` lives (`~/${DEPLOY_PATH}`).
+
+### Manual fallback
+
+Use when CI is unavailable or you need a targeted asset-only push.
+
+1. Copy `.deploy.env.example` to **`.deploy.env`** (gitignored): `DEPLOY_SSH`, `DEPLOY_REMOTE_BUILD_DIR`.
+
+2. **Assets only** (local Node 22):
 
     ```bash
     npm run deploy:assets
     ```
 
-    This runs `npm run build`, then syncs `public/build/` to the server (`rsync -az --delete`, or `rm` + `scp` if `rsync` is missing).
+3. **Code** — Cloudways **Start Deployment** (git pull) or rely on your own rsync.
 
-3. **Cloudways — Start Deployment** (or equivalent git pull) so application code updates on the server.
-
-4. **Server — PHP deploy** (SSH into the app root, then):
+4. **Server** — SSH to the app root:
 
     ```bash
     bash deploy.sh
     ```
 
-    `deploy.sh` runs `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, and `php artisan optimize:clear`. It pins PHP 8.4 via a PATH shim (system `php` is 8.2). It does **not** run npm or build the frontend.
-
 ### Deploy notes
 
-- Run **`npm run deploy:assets`** whenever frontend or PWA assets change; run **`deploy.sh`** whenever PHP, migrations, or Composer deps change. For a full release, do both (assets can go before or after the git pull, as long as the matching code is live).
-- **Always back up the production database** before deploying.
-- **Never run a destructive migration** (e.g. dropping a column) until any required **data backfill** has been verified on a copy of production data.
+- **`deploy.sh`** pins PHP 8.4 via a PATH shim; it does **not** run npm.
+- Before migrate, **`deploy.sh`** copies `database/database.sqlite` to `storage/db-backups/db-YYYYMMDD-HHMMSS.sqlite` when that file exists.
+- **Never run a destructive migration** until any required **data backfill** is verified on a copy of production data.
