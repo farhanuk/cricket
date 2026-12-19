@@ -11,6 +11,7 @@
         "types:check": "tsc --noEmit",
         "test:js": "vitest run",
         "test:js:watch": "vitest",
+        "deploy:assets": "bash scripts/deploy-assets.sh",
         "generate:icons": "node scripts/generate-pwa-icons.mjs",
         "prepare": "husky"
     },
@@ -72,6 +73,7 @@
     },
     "lint-staged": {
         "*.{ts,tsx,js,jsx,css,json}": "vp check --fix",
+        "*.md": "vp check --fix",
         "*.php": "vendor/bin/pint"
     }
 }

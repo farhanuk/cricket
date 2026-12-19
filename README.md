@@ -41,39 +41,41 @@ Stumped is an app for scoring and running an indoor 8-a-side pairs-format cricke
 
 ## Deployment
 
-Follow these steps in order.
+Production uses **Node 22 locally** for the frontend; the server only runs PHP (Cloudways ships Node v20, which is too old for **vite-plus**). Build assets on your machine and ship them; pull PHP code separately.
 
-1. **Commit and push** your branch.
+### One-time local setup
 
-2. In **Cloudways**, trigger **Start Deployment** to pull the code.
+Copy `.deploy.env.example` to **`.deploy.env`** (gitignored) and set:
 
-3. On your **local machine** (server Node is v20 and cannot reliably build; use **local Node 22**):
+| Key                       | Purpose                                                |
+| ------------------------- | ------------------------------------------------------ |
+| `DEPLOY_SSH`              | SSH target, e.g. `user@server-ip`                      |
+| `DEPLOY_REMOTE_BUILD_DIR` | Remote build folder, e.g. `~/public_html/public/build` |
 
-    ```bash
-    npm run build
-    ```
+### Ship a release
 
-4. **SSH** into the server from your local terminal:
+1. **Commit and push** your branch (or merge to the branch Cloudways deploys).
 
-    ```bash
-    ssh <user>@<server-ip>
-    ```
-
-5. **Copy built assets** up from your local project root:
+2. **Local — build and upload assets** (requires Node 22):
 
     ```bash
-    scp -r public/build <user>@<server-ip>:~/public_html/public/
+    npm run deploy:assets
     ```
 
-6. **On the server**, run migrations with PHP 8.4, then clear caches:
+    This runs `npm run build`, then syncs `public/build/` to the server (`rsync -az --delete`, or `rm` + `scp` if `rsync` is missing).
+
+3. **Cloudways — Start Deployment** (or equivalent git pull) so application code updates on the server.
+
+4. **Server — PHP deploy** (SSH into the app root, then):
 
     ```bash
-    php8.4 artisan migrate --force
-    php8.4 artisan optimize:clear
+    bash deploy.sh
     ```
+
+    `deploy.sh` runs `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`, and `php artisan optimize:clear`. It pins PHP 8.4 via a PATH shim (system `php` is 8.2). It does **not** run npm or build the frontend.
 
 ### Deploy notes
 
-- **`deploy.sh`** on the server pins PHP 8.4 via a PATH shim (the bare `php` on the box is 8.2). It also attempts `npm run build`, which **currently fails** on the server’s older Node — that’s why **assets are built locally** and copied up with `scp`.
+- Run **`npm run deploy:assets`** whenever frontend or PWA assets change; run **`deploy.sh`** whenever PHP, migrations, or Composer deps change. For a full release, do both (assets can go before or after the git pull, as long as the matching code is live).
 - **Always back up the production database** before deploying.
 - **Never run a destructive migration** (e.g. dropping a column) until any required **data backfill** has been verified on a copy of production data.

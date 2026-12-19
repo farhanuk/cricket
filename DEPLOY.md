@@ -17,18 +17,13 @@ Required keys:
 
 ## Deploy steps
 
-From the project root on the server:
+See **README.md → Deployment**. Summary:
 
-```bash
-composer install --no-dev --optimize-autoloader
-npm ci
-npm run build
-php artisan migrate --force
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-php artisan storage:link
-```
+- **Local (Node 22):** `npm run deploy:assets` — builds and rsyncs `public/build/` using `.deploy.env`.
+- **Cloudways:** pull code (Start Deployment).
+- **Server:** `bash deploy.sh` — Composer, migrations, `optimize:clear` (no npm on the server).
+
+Run `php artisan storage:link` once on the server if `public/storage` is not linked yet.
 
 Restart your PHP application server / queue workers after deployment so cached config and routes are picked up.
 
@@ -36,4 +31,4 @@ Restart your PHP application server / queue workers after deployment so cached c
 
 The frontend build generates a web app manifest and service worker under `public/build/`. The service worker precaches built static assets only; API routes are not cached offline.
 
-After each deploy, run `npm run build` so the service worker and asset precache list stay in sync with the latest frontend bundle.
+After frontend changes, run `npm run deploy:assets` locally so the service worker and precache list match the bundle on production.
