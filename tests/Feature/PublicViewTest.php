@@ -238,3 +238,84 @@ it('narrows public leaderboards when a team filter is applied', function () {
             ->has('teams', 2)
             ->has('standings', 0));
 });
+
+it('requires the shared password for the public scorecard when the gate is enabled', function () {
+    Config::set('public.require_password', true);
+    Config::set('public.password', 'team-password');
+
+    $team = Team::factory()->create(['name' => 'Gate Club']);
+    $season = Season::factory()->for($team)->create();
+    $fixture = createPublicCompletedFixture($season, $team, 100, 90);
+
+    $this->get(route('public.scorecard', $fixture))
+        ->assertRedirect(route('public.enter'));
+
+    $this->withSession([EnsurePublicViewAccess::SESSION_KEY => true])
+        ->get(route('public.scorecard', $fixture))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('public/scorecard'));
+});
+
+it('exposes public scorecard figures without user emails, accounts, or admin-only props', function () {
+    Config::set('public.require_password', false);
+
+    $team = Team::factory()->create(['name' => 'Drive to Survive']);
+    $season = Season::factory()->for($team)->create();
+    $player = Player::factory()->for($team)->create(['name' => 'Alex Batter']);
+
+    $fixture = Fixture::factory()->for($season)->create([
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+    $innings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($innings, [
+        'striker_id' => $player->id,
+        'runs' => 12,
+    ]);
+
+    User::factory()->superAdmin()->create([
+        'email' => 'secret-admin@example.com',
+    ]);
+
+    $this->get(route('public.scorecard', $fixture))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/scorecard')
+            ->where('auth.user', null)
+            ->where('fixture.match_label', $fixture->fresh()->matchLabel())
+            ->has('innings', 1)
+            ->where('innings.0.batting.0.player', 'Alex Batter')
+            ->missing('innings.0.batting.0.email')
+            ->missing('users')
+            ->missing('managers')
+            ->missing('canDelete')
+            ->missing('canScore'));
+});
+
+it('lists scored matches on the public home page and links to their scorecards', function () {
+    Config::set('public.require_password', false);
+
+    $team = Team::factory()->create(['name' => 'List Club']);
+    $season = Season::factory()->for($team)->create();
+    $fixture = createPublicCompletedFixture($season, $team, 120, 100);
+
+    $this->get(route('home', ['season' => $season->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/home')
+            ->has('matches', 1)
+            ->where('matches.0.id', $fixture->id)
+            ->has('matches.0.line')
+            ->has('matches.0.scorecard_path'));
+
+    $scorecardPath = route('public.scorecard', $fixture);
+
+    $this->get($scorecardPath)
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/scorecard')
+            ->where('fixture.id', $fixture->id));
+});

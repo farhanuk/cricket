@@ -469,6 +469,31 @@
     padding: 18px 14px;
 }
 
+.public-shell .public-match-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.public-shell .public-match-list__link {
+    display: block;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.45;
+    text-decoration: none;
+    transition: background 0.15s ease;
+}
+
+.public-shell .public-match-list li:first-child .public-match-list__link {
+    border-top: 1px solid var(--line);
+}
+
+.public-shell .public-match-list__link:hover {
+    background: var(--hair);
+}
+
 @media (max-width: 480px) {
     .public-shell .public-table .col-hide-sm {
         display: none;

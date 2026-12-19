@@ -19,6 +19,7 @@ Route::post('enter', [PublicController::class, 'unlock'])
 
 Route::middleware('public_gate')->group(function () {
     Route::get('/', [PublicController::class, 'index'])->name('home');
+    Route::get('matches/{fixture}/scorecard', [PublicController::class, 'scorecard'])->name('public.scorecard');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

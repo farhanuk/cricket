@@ -13,7 +13,7 @@ export default function MatchHomeButton({ fixtureId }: MatchHomeButtonProps) {
             className="bg-background/95 text-foreground hover:bg-muted border-border fixed top-4 right-4 z-50 inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-sm font-medium shadow-md backdrop-blur transition-colors"
         >
             <ArrowLeft className="size-4 shrink-0" aria-hidden />
-            Match
+            Back to match
         </Link>
     );
 }

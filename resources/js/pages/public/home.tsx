@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 
 type SeasonOption = {
@@ -37,6 +37,12 @@ type BowlingRow = {
     guest?: boolean;
 };
 
+type MatchRow = {
+    id: number;
+    line: string;
+    scorecard_path: string;
+};
+
 type PageProps = {
     seasons: SeasonOption[];
     teams: TeamOption[];
@@ -45,6 +51,7 @@ type PageProps = {
     standings: StandingRow[];
     batting: BattingRow[];
     bowling: BowlingRow[];
+    matches: MatchRow[];
 };
 
 function formatSigned(value: number, digits = 0): string {
@@ -89,12 +96,14 @@ function LeaderboardToggle({
     );
 }
 
-export default function PublicHome({ standings, batting, bowling }: PageProps) {
+export default function PublicHome({
+    standings,
+    batting,
+    bowling,
+    matches,
+}: PageProps) {
     const [showAllBatting, setShowAllBatting] = useState(false);
     const [showAllBowling, setShowAllBowling] = useState(false);
-
-    const topBatter = batting[0] ?? null;
-    const topBowler = bowling[0] ?? null;
 
     const visibleBatting = showAllBatting ? batting : batting.slice(0, 10);
     const visibleBowling = showAllBowling ? bowling : bowling.slice(0, 10);
@@ -102,57 +111,6 @@ export default function PublicHome({ standings, batting, bowling }: PageProps) {
     return (
         <>
             <Head title="Stats" />
-
-            {(topBatter || topBowler) && (
-                <div className="public-leaders">
-                    {topBatter && (
-                        <article className="public-leader">
-                            <div className="public-leader__label">
-                                Most runs
-                            </div>
-                            <div className="public-leader__name">
-                                {topBatter.player}
-                            </div>
-                            <div className="public-leader__stat">
-                                <span className="public-leader__value">
-                                    {formatSigned(topBatter.runs)}
-                                </span>
-                                <span className="public-leader__unit">
-                                    runs
-                                </span>
-                            </div>
-                            <div className="public-leader__meta">
-                                {topBatter.innings} innings ·{' '}
-                                {formatSigned(topBatter.strike_rate, 1)} SR ·
-                                best {formatSigned(topBatter.best)}
-                            </div>
-                        </article>
-                    )}
-
-                    {topBowler && (
-                        <article className="public-leader">
-                            <div className="public-leader__label">
-                                Most wickets
-                            </div>
-                            <div className="public-leader__name">
-                                {topBowler.player}
-                            </div>
-                            <div className="public-leader__stat">
-                                <span className="public-leader__value">
-                                    {formatSigned(topBowler.wickets)}
-                                </span>
-                                <span className="public-leader__unit">
-                                    wickets
-                                </span>
-                            </div>
-                            <div className="public-leader__meta">
-                                {topBowler.overs} overs ·{' '}
-                                {formatSigned(topBowler.economy, 1)} econ
-                            </div>
-                        </article>
-                    )}
-                </div>
-            )}
 
             <section className="public-section">
                 <h2 className="public-section__title">Standings</h2>
@@ -378,6 +336,28 @@ export default function PublicHome({ standings, batting, bowling }: PageProps) {
                                 }
                             />
                         </>
+                    )}
+                </div>
+            </section>
+
+            <section className="public-section">
+                <h2 className="public-section__title">Matches</h2>
+                <div className="public-table-wrap">
+                    {matches.length === 0 ? (
+                        <p className="public-empty">No scored matches yet.</p>
+                    ) : (
+                        <ul className="public-match-list">
+                            {matches.map((match) => (
+                                <li key={match.id}>
+                                    <Link
+                                        href={match.scorecard_path}
+                                        className="public-match-list__link"
+                                    >
+                                        {match.line}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
                     )}
                 </div>
             </section>

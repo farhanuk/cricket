@@ -177,7 +177,21 @@ export default function FixturesIndex({
                                                     playedAt={fixture.played_at}
                                                 />
                                             </TableCell>
-                                            <TableCell className="text-right">
+                                            <TableCell className="space-x-2 text-right">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    asChild
+                                                    onClick={(event) =>
+                                                        event.stopPropagation()
+                                                    }
+                                                >
+                                                    <Link
+                                                        href={`/fixtures/${fixture.id}/scorecard`}
+                                                    >
+                                                        Scorecard
+                                                    </Link>
+                                                </Button>
                                                 <Button
                                                     variant="outline"
                                                     size="sm"
@@ -229,17 +243,29 @@ export default function FixturesIndex({
                                             />
                                         </div>
                                     </Link>
-                                    <div className="border-t px-4 py-3">
+                                    <div className="flex gap-2 border-t px-4 py-3">
                                         <Button
                                             variant="outline"
                                             size="sm"
-                                            className="w-full"
+                                            className="min-w-0 flex-1"
+                                            asChild
+                                        >
+                                            <Link
+                                                href={`/fixtures/${fixture.id}/scorecard`}
+                                            >
+                                                Scorecard
+                                            </Link>
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="min-w-0 flex-1"
                                             asChild
                                         >
                                             <Link
                                                 href={`/fixtures/${fixture.id}/edit`}
                                             >
-                                                Edit fixture
+                                                Edit
                                             </Link>
                                         </Button>
                                     </div>

@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { Pencil } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import MatchHomeButton from '@/components/match-home-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -1384,6 +1385,8 @@ export default function ScoringIndex(props: PageProps) {
     return (
         <>
             <Head title={`Score · ${fixture.match_label}`} />
+
+            <MatchHomeButton fixtureId={fixture.id} />
 
             <Dialog
                 open={blockSelectionOpen}
