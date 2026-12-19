@@ -6,6 +6,10 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -53,14 +57,14 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
+      - name: Build frontend assets
+        run: npm run build
+
       - name: Run PHP tests
         run: php artisan test
 
       - name: Run JavaScript tests
         run: npm run test:js
-
-      - name: Build frontend assets
-        run: npm run build
 
       - name: Configure SSH
         run: |
