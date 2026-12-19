@@ -16,28 +16,28 @@ Stumped is an app for scoring and running an indoor 8-a-side pairs-format cricke
 2. Copy `.env.example` to `.env`, generate the app key, and run `php artisan migrate` (and seed if you use one).
 3. Install JS deps and run the Vite dev server:
 
-   ```bash
-   npm install
-   npm run dev
-   ```
+    ```bash
+    npm install
+    npm run dev
+    ```
 
 4. **Tests** (one-shot; do not use watch mode):
 
-   ```bash
-   php artisan test
-   npm run test:js
-   ```
+    ```bash
+    php artisan test
+    npm run test:js
+    ```
 
 ## Key concepts
 
-| Topic | Notes |
-|--------|--------|
-| **Roles** | `super_admin` — seasons, users, full access. `season_manager` — access only to assigned seasons. |
-| **Seasons** | Primary organising unit; fixtures and stats are scoped by season (or all-time on the public view). |
-| **Fixtures** | Two sides: **home** and **away** teams from the shared team list. Match label is `Home vs Away` (away missing → `TBC`). Standings need both teams set and a completed two-innings result. |
+| Topic             | Notes                                                                                                                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Roles**         | `super_admin` — seasons, users, full access. `season_manager` — access only to assigned seasons.                                                                                                                    |
+| **Seasons**       | Primary organising unit; fixtures and stats are scoped by season (or all-time on the public view).                                                                                                                  |
+| **Fixtures**      | Two sides: **home** and **away** teams from the shared team list. Match label is `Home vs Away` (away missing → `TBC`). Standings need both teams set and a completed two-innings result.                           |
 | **Guest players** | `is_guest` ringers / numbered slots for rosterless sides; scoreable in-match and on scorecards, **hidden** from roster UIs, **excluded** from leaderboards. Orphans can be removed with `php artisan guests:prune`. |
-| **Deliveries** | Every ball is a delivery row; innings totals, cards, and leaderboards are derived from deliveries (and batting blocks for pairs), not from a single “club” team on the season. |
-| **Public view** | Read-only home page: seasons/teams filters, standings, batting/bowling tables. Gate via `PUBLIC_VIEW_REQUIRE_PASSWORD` in config/env. |
+| **Deliveries**    | Every ball is a delivery row; innings totals, cards, and leaderboards are derived from deliveries (and batting blocks for pairs), not from a single “club” team on the season.                                      |
+| **Public view**   | Read-only home page: seasons/teams filters, standings, batting/bowling tables. Gate via `PUBLIC_VIEW_REQUIRE_PASSWORD` in config/env.                                                                               |
 
 ## Deployment
 
@@ -49,28 +49,28 @@ Follow these steps in order.
 
 3. On your **local machine** (server Node is v20 and cannot reliably build; use **local Node 22**):
 
-   ```bash
-   npm run build
-   ```
+    ```bash
+    npm run build
+    ```
 
 4. **SSH** into the server from your local terminal:
 
-   ```bash
-   ssh <user>@<server-ip>
-   ```
+    ```bash
+    ssh <user>@<server-ip>
+    ```
 
 5. **Copy built assets** up from your local project root:
 
-   ```bash
-   scp -r public/build <user>@<server-ip>:~/public_html/public/
-   ```
+    ```bash
+    scp -r public/build <user>@<server-ip>:~/public_html/public/
+    ```
 
 6. **On the server**, run migrations with PHP 8.4, then clear caches:
 
-   ```bash
-   php8.4 artisan migrate --force
-   php8.4 artisan optimize:clear
-   ```
+    ```bash
+    php8.4 artisan migrate --force
+    php8.4 artisan optimize:clear
+    ```
 
 ### Deploy notes
 
