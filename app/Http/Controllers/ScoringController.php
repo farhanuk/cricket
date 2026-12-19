@@ -182,6 +182,28 @@ class ScoringController extends Controller
             'usingGuestBowlers' => $bowlingRoster['using_guests'],
             'players' => $players,
             'state' => $state,
+            'deliveries' => $innings->deliveries()
+                ->orderBy('id')
+                ->get([
+                    'id',
+                    'client_uuid',
+                    'striker_id',
+                    'bowler_id',
+                    'runs',
+                    'is_out',
+                    'extra_type',
+                ])
+                ->map(fn ($delivery) => [
+                    'id' => $delivery->id,
+                    'client_uuid' => $delivery->client_uuid,
+                    'striker_id' => $delivery->striker_id,
+                    'bowler_id' => $delivery->bowler_id,
+                    'runs' => $delivery->runs,
+                    'is_out' => $delivery->is_out,
+                    'extra_type' => $delivery->extra_type,
+                ])
+                ->values()
+                ->all(),
             'currentOverDeliveries' => $scoringService->currentOverDeliveries($innings),
             'lastStrikerId' => $scoringService->currentOverStrikerId($innings),
             'currentOverBowlerId' => $scoringService->currentOverBowlerId($innings),

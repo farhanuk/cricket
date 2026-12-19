@@ -40,6 +40,10 @@ import {
 } from '@/scoring/clientFigures';
 import { generateClientUuid } from '@/scoring/deliveryLog';
 import { countingDeliveriesFromList, deriveState } from '@/scoring/deriveState';
+import {
+    mergeDeliveryLog,
+    type ServerDelivery,
+} from '@/scoring/mergeDeliveryLog';
 import { createSyncQueue } from '@/scoring/syncQueue';
 import type {
     BattingBlockMap,
@@ -53,16 +57,6 @@ import type {
 
 const BLOCK_CHECKPOINT_OVERS = [4, 7, 10] as const;
 const FLUSH_INTERVAL_MS = 5000;
-
-type ServerDelivery = {
-    id?: number;
-    client_uuid: string | null;
-    striker_id: number | null;
-    bowler_id: number | null;
-    runs: number;
-    is_out: boolean;
-    extra_type: ExtraType | null;
-};
 
 type ScoringState = {
     over_no: number;
@@ -139,37 +133,18 @@ function getCsrfToken(): string {
     return match ? decodeURIComponent(match.split('=')[1]) : '';
 }
 
-function toClientDelivery(delivery: ServerDelivery, index: number): Delivery {
-    return {
-        client_uuid:
-            delivery.client_uuid ?? `server-${delivery.id ?? index}-${index}`,
-        striker_id: delivery.striker_id,
-        bowler_id: delivery.bowler_id,
-        runs: delivery.runs,
-        is_out: delivery.is_out,
-        extra_type: delivery.extra_type,
-    };
-}
-
 function seedLog(
     sync: ReturnType<typeof createSyncQueue>,
     serverDeliveries: ServerDelivery[] | undefined,
 ): Delivery[] {
-    const stored = sync.readLog();
-    const pending = sync.pending();
+    const log = mergeDeliveryLog(
+        serverDeliveries,
+        sync.readLog(),
+        sync.pending(),
+    );
+    sync.writeLog(log);
 
-    if (stored.length > 0 || pending.length > 0) {
-        return stored;
-    }
-
-    if (serverDeliveries !== undefined) {
-        const log = serverDeliveries.map(toClientDelivery);
-        sync.writeLog(log);
-
-        return log;
-    }
-
-    return stored;
+    return log;
 }
 
 function serverBlocksToMap(blocks: ServerBattingBlock[]): BattingBlockMap {
@@ -769,7 +744,11 @@ export default function ScoringIndex(props: PageProps) {
                 setIsComplete(nextProps.state.is_complete);
 
                 if (nextProps.deliveries !== undefined) {
-                    const log = nextProps.deliveries.map(toClientDelivery);
+                    const log = mergeDeliveryLog(
+                        nextProps.deliveries,
+                        sync.readLog(),
+                        sync.pending(),
+                    );
                     sync.writeLog(log);
                     setDeliveries(log);
                 }
