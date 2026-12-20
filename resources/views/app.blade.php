@@ -40,6 +40,7 @@
         <link rel="manifest" href="/build/manifest.webmanifest">
         <link rel="apple-touch-icon" href="/pwa-192x192.png">
         <meta name="theme-color" content="#202023">
+        <meta name="mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-capable" content="yes">
         <meta name="apple-mobile-web-app-title" content="Stumped">
         <meta name="apple-mobile-web-app-status-bar-style" content="default">

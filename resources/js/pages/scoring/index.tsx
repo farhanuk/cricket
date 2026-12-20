@@ -44,6 +44,22 @@ import {
     mergeDeliveryLog,
     type ServerDelivery,
 } from '@/scoring/mergeDeliveryLog';
+import {
+    EMPTY_SELECT_VALUE,
+    GUEST_SELECT_VALUE,
+    bowlerSelectValue,
+    battingBlockReady,
+    canRecordDelivery,
+    guestBowlerSlotForOver,
+    isBowlerReady,
+    isScoringEnabled,
+    isStrikerReady,
+    resolveBowlerForCurrentOver,
+    scoringSetupHint,
+    shouldClearBowlerAfterUndo,
+    showBowlerPicker,
+    showStrikerPicker,
+} from '@/scoring/scorerSelection';
 import { createSyncQueue } from '@/scoring/syncQueue';
 import type {
     BattingBlockMap,
@@ -114,8 +130,6 @@ type BlockSlot = {
     playerId: number | null;
     guestName: string;
 };
-
-const GUEST_SELECT_VALUE = '__guest__';
 
 function emptyBlockSlot(): BlockSlot {
     return {
@@ -654,6 +668,7 @@ export default function ScoringIndex(props: PageProps) {
     const [bowlerChosenOverNo, setBowlerChosenOverNo] = useState<number | null>(
         currentOverBowlerIdValue !== null ? state.over_no : null,
     );
+    const [bowlerSelectResetKey, setBowlerSelectResetKey] = useState(0);
     const [activeExtra, setActiveExtra] = useState<ExtraType | null>(null);
     const [showOutOptions, setShowOutOptions] = useState(false);
     const [moreRuns, setMoreRuns] = useState('');
@@ -679,42 +694,25 @@ export default function ScoringIndex(props: PageProps) {
     }, [currentBlockPlayers]);
 
     useEffect(() => {
-        if (currentOverBowlerIdValue !== null) {
-            setBowlerId((current) =>
-                current === currentOverBowlerIdValue
-                    ? current
-                    : currentOverBowlerIdValue,
-            );
-            setBowlerChosenOverNo(state.over_no);
-
-            const known = [...bowlingPlayers, ...extraBowlers].find(
-                (player) => player.id === currentOverBowlerIdValue,
-            );
-
-            if (known?.is_guest) {
-                setBowlerMode('guest');
-                setBowlerGuestName(known.name === 'Guest' ? '' : known.name);
-            } else {
-                setBowlerMode('roster');
-                setBowlerGuestName('');
-            }
-
+        if (currentOverBowlerIdValue === null) {
             return;
         }
 
-        if (state.balls_bowled_this_over === 0) {
-            setBowlerId(null);
-            setBowlerChosenOverNo(null);
+        setBowlerId(currentOverBowlerIdValue);
+        setBowlerChosenOverNo(state.over_no);
+
+        const known = [...bowlingPlayers, ...extraBowlers].find(
+            (player) => player.id === currentOverBowlerIdValue,
+        );
+
+        if (known?.is_guest) {
+            setBowlerMode('guest');
+            setBowlerGuestName(known.name === 'Guest' ? '' : known.name);
+        } else {
             setBowlerMode('roster');
             setBowlerGuestName('');
         }
-    }, [
-        currentOverBowlerIdValue,
-        state.over_no,
-        state.balls_bowled_this_over,
-        bowlingPlayers,
-        extraBowlers,
-    ]);
+    }, [currentOverBowlerIdValue, state.over_no, bowlingPlayers, extraBowlers]);
 
     const refreshFromSync = useCallback(() => {
         setDeliveries([...sync.readLog()]);
@@ -897,9 +895,11 @@ export default function ScoringIndex(props: PageProps) {
     const canPickBlockPair = slotAReady && slotBReady && !sameRosterTwice;
 
     const blockRequiredActive =
-        !usingGuestBatters &&
         !state.is_complete &&
-        currentBlockEntry === undefined;
+        !battingBlockReady({
+            usingGuestBatters,
+            blockPlayerCount: currentBlockPlayers.length,
+        });
 
     const blockSelectionOpen = blockRequiredActive || blockEditOpen;
 
@@ -1007,34 +1007,110 @@ export default function ScoringIndex(props: PageProps) {
     };
 
     const blockPlayerIds = currentBlockPlayers.map((player) => player.id);
-    const strikerSelected =
-        strikerId !== null && blockPlayerIds.includes(strikerId);
-    const bowlerForCurrentOver = useMemo(() => {
-        if (currentOverBowlerIdValue !== null) {
-            return currentOverBowlerIdValue;
-        }
-
-        if (bowlerId !== null && bowlerChosenOverNo === state.over_no) {
-            return bowlerId;
-        }
-
-        return null;
-    }, [currentOverBowlerIdValue, bowlerId, bowlerChosenOverNo, state.over_no]);
-    const bowlerSelected =
-        bowlerForCurrentOver !== null || bowlerMode === 'guest';
+    const bowlerForCurrentOver = useMemo(
+        () =>
+            resolveBowlerForCurrentOver({
+                bowlerFromLog: currentOverBowlerIdValue,
+                chosenBowlerId: bowlerId,
+                chosenForOverNo: bowlerChosenOverNo,
+                overNo: state.over_no,
+            }),
+        [currentOverBowlerIdValue, bowlerId, bowlerChosenOverNo, state.over_no],
+    );
+    const strikerReady = isStrikerReady(strikerId, blockPlayerIds);
+    const bowlerReady = isBowlerReady({
+        usingGuestBowlers,
+        bowlerForCurrentOver,
+        bowlerMode,
+    });
     const inputsLocked = state.is_complete || state.balls_remaining === 0;
-    const scorerReady =
-        strikerSelected && bowlerSelected && !resolvingGuestBowler;
-    const scoringEnabled =
-        !inputsLocked &&
-        scorerReady &&
-        failedAction === null &&
-        !blockRequiredActive;
+    const scoringEnabled = isScoringEnabled({
+        inputsLocked,
+        failedAction: failedAction !== null,
+        blockRequiredActive,
+        resolvingGuestBowler,
+        strikerReady,
+        bowlerReady,
+    });
+
+    useEffect(() => {
+        if (!usingGuestBatters || inputsLocked || blockRequiredActive) {
+            return;
+        }
+
+        if (currentBlockPlayers.length === 0) {
+            return;
+        }
+
+        setStrikerId((current) => {
+            if (current !== null && blockPlayerIds.includes(current)) {
+                return current;
+            }
+
+            return currentBlockPlayers[0].id;
+        });
+    }, [
+        usingGuestBatters,
+        inputsLocked,
+        blockRequiredActive,
+        currentBlockPlayers,
+        blockPlayerIds,
+    ]);
+
+    useEffect(() => {
+        if (!usingGuestBowlers || inputsLocked) {
+            return;
+        }
+
+        if (state.balls_bowled_this_over > 0) {
+            return;
+        }
+
+        if (currentOverBowlerIdValue !== null) {
+            return;
+        }
+
+        if (rosterBowlers.length === 0) {
+            return;
+        }
+
+        const slotIndex = guestBowlerSlotForOver(
+            state.over_no,
+            rosterBowlers.length,
+        );
+        const slot = rosterBowlers[slotIndex];
+
+        if (slot === undefined) {
+            return;
+        }
+
+        setBowlerMode('roster');
+        setBowlerGuestName('');
+        setBowlerId(slot.id);
+        setBowlerChosenOverNo(state.over_no);
+    }, [
+        usingGuestBowlers,
+        inputsLocked,
+        state.balls_bowled_this_over,
+        state.over_no,
+        currentOverBowlerIdValue,
+        rosterBowlers,
+    ]);
+
+    const showStrikerPickerUi = showStrikerPicker({
+        usingGuestBatters,
+        blockRequiredActive,
+        blockPlayerCount: currentBlockPlayers.length,
+    });
+    const showBowlerPickerUi = showBowlerPicker({ usingGuestBowlers });
     const strikerPickRequired =
-        !inputsLocked &&
-        !blockRequiredActive &&
-        currentBlockPlayers.length >= 2 &&
-        !strikerSelected;
+        showStrikerPickerUi && !inputsLocked && !strikerReady;
+    const setupHint = scoringSetupHint({
+        showStrikerPicker: showStrikerPickerUi,
+        showBowlerPicker: showBowlerPickerUi,
+        strikerReady,
+        bowlerReady,
+    });
     const currentBowler = knownBowlers.find(
         (player) => player.id === bowlerForCurrentOver,
     );
@@ -1111,15 +1187,18 @@ export default function ScoringIndex(props: PageProps) {
         is_out: boolean;
         extra_type?: ExtraType | null;
     }) => {
-        if (inputsLocked || failedAction !== null || blockRequiredActive) {
-            return;
-        }
-
-        if (strikerId === null || !strikerSelected) {
-            return;
-        }
-
-        if (bowlerMode === 'roster' && bowlerForCurrentOver === null) {
+        if (
+            !canRecordDelivery({
+                inputsLocked,
+                failedAction: failedAction !== null,
+                blockRequiredActive,
+                strikerId,
+                blockPlayerIds,
+                usingGuestBowlers,
+                bowlerMode,
+                bowlerForCurrentOver,
+            })
+        ) {
             return;
         }
 
@@ -1194,6 +1273,23 @@ export default function ScoringIndex(props: PageProps) {
 
         refreshFromSync();
         setStrikerId(null);
+
+        const logAfter = sync.readLog();
+        const afterUndo = deriveState(logAfter, fixtureConfig, 'ours');
+        const bowlerFromLog = currentOverBowlerId(logAfter, fixtureConfig);
+
+        if (
+            shouldClearBowlerAfterUndo({
+                ballsBowledThisOver: afterUndo.balls_bowled_this_over,
+                bowlerFromLog,
+            })
+        ) {
+            setBowlerId(null);
+            setBowlerChosenOverNo(null);
+            setBowlerMode('roster');
+            setBowlerGuestName('');
+            setBowlerSelectResetKey((current) => current + 1);
+        }
 
         void runFlush();
     };
@@ -1412,7 +1508,7 @@ export default function ScoringIndex(props: PageProps) {
                                     ? GUEST_SELECT_VALUE
                                     : slot.playerId !== null
                                       ? String(slot.playerId)
-                                      : undefined;
+                                      : EMPTY_SELECT_VALUE;
                             const options = availableRosterForBlock.filter(
                                 (player) =>
                                     !(
@@ -1702,7 +1798,7 @@ export default function ScoringIndex(props: PageProps) {
                 )}
 
                 <div className="flex flex-col gap-4 px-4 pt-4">
-                    {currentBlockPlayers.length >= 2 && (
+                    {showStrikerPickerUi && (
                         <div className="space-y-1.5">
                             {showEditBatsmenControl && (
                                 <div className="flex justify-end">
@@ -1770,85 +1866,90 @@ export default function ScoringIndex(props: PageProps) {
                         </div>
                     )}
 
-                    <div className="space-y-2">
-                        <Label htmlFor="bowler">Bowler this over</Label>
-                        <Select
-                            value={
-                                bowlerMode === 'guest'
-                                    ? GUEST_SELECT_VALUE
-                                    : bowlerForCurrentOver !== null
-                                      ? String(bowlerForCurrentOver)
-                                      : undefined
-                            }
-                            onValueChange={(value) => {
-                                if (value === GUEST_SELECT_VALUE) {
-                                    setBowlerMode('guest');
-                                    setBowlerId(null);
-                                    setBowlerChosenOverNo(state.over_no);
+                    {showBowlerPickerUi && (
+                        <div className="space-y-2">
+                            <Label htmlFor="bowler">Bowler this over</Label>
+                            <Select
+                                key={`bowler-${state.over_no}-${bowlerSelectResetKey}`}
+                                value={bowlerSelectValue({
+                                    bowlerMode,
+                                    bowlerForCurrentOver,
+                                })}
+                                onValueChange={(value) => {
+                                    if (value === EMPTY_SELECT_VALUE) {
+                                        return;
+                                    }
+
+                                    if (value === GUEST_SELECT_VALUE) {
+                                        setBowlerMode('guest');
+                                        setBowlerId(null);
+                                        setBowlerChosenOverNo(state.over_no);
+                                        setBowlerGuestName('');
+
+                                        return;
+                                    }
+
+                                    setBowlerMode('roster');
                                     setBowlerGuestName('');
-
-                                    return;
+                                    setBowlerId(Number(value));
+                                    setBowlerChosenOverNo(state.over_no);
+                                }}
+                                disabled={
+                                    inputsLocked ||
+                                    state.balls_bowled_this_over > 0 ||
+                                    resolvingGuestBowler
                                 }
-
-                                setBowlerMode('roster');
-                                setBowlerGuestName('');
-                                setBowlerId(Number(value));
-                                setBowlerChosenOverNo(state.over_no);
-                            }}
-                            disabled={
-                                inputsLocked ||
-                                state.balls_bowled_this_over > 0 ||
-                                resolvingGuestBowler
-                            }
-                        >
-                            <SelectTrigger
-                                id="bowler"
-                                className="min-h-12 w-full"
                             >
-                                <SelectValue placeholder="Select bowler" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem
-                                    value={GUEST_SELECT_VALUE}
-                                    className="italic"
+                                <SelectTrigger
+                                    id="bowler"
+                                    className="min-h-12 w-full"
                                 >
-                                    Guest
-                                </SelectItem>
-                                {eligibleBowlers.map((player) => (
+                                    <SelectValue placeholder="Select bowler" />
+                                </SelectTrigger>
+                                <SelectContent>
                                     <SelectItem
-                                        key={player.id}
-                                        value={String(player.id)}
+                                        value={GUEST_SELECT_VALUE}
+                                        className="italic"
                                     >
-                                        {player.name}
+                                        Guest
                                     </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {bowlerMode === 'guest' &&
-                            state.balls_bowled_this_over === 0 && (
-                                <Input
-                                    value={bowlerGuestName}
-                                    onChange={(event) =>
-                                        setBowlerGuestName(event.target.value)
-                                    }
-                                    placeholder="Name (optional — defaults to Guest)"
-                                    className="min-h-11"
-                                    disabled={
-                                        inputsLocked || resolvingGuestBowler
-                                    }
-                                />
-                            )}
-                    </div>
-
-                    {!scorerReady && !inputsLocked && !blockRequiredActive && (
-                        <p className="text-muted-foreground text-center text-sm">
-                            {!strikerSelected && !bowlerSelected
-                                ? 'Select a striker and bowler'
-                                : !strikerSelected
-                                  ? 'Select the striker for this ball'
-                                  : 'Select a bowler for this over'}
-                        </p>
+                                    {eligibleBowlers.map((player) => (
+                                        <SelectItem
+                                            key={player.id}
+                                            value={String(player.id)}
+                                        >
+                                            {player.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {bowlerMode === 'guest' &&
+                                state.balls_bowled_this_over === 0 && (
+                                    <Input
+                                        value={bowlerGuestName}
+                                        onChange={(event) =>
+                                            setBowlerGuestName(
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Name (optional — defaults to Guest)"
+                                        className="min-h-11"
+                                        disabled={
+                                            inputsLocked || resolvingGuestBowler
+                                        }
+                                    />
+                                )}
+                        </div>
                     )}
+
+                    {setupHint !== null &&
+                        !scoringEnabled &&
+                        !inputsLocked &&
+                        !blockRequiredActive && (
+                            <p className="text-muted-foreground text-center text-sm">
+                                {setupHint}
+                            </p>
+                        )}
 
                     <div className="grid grid-cols-2 gap-3">
                         <Button
@@ -2009,7 +2110,7 @@ export default function ScoringIndex(props: PageProps) {
                                     </TableHeader>
                                     <TableBody>
                                         {battingFigures.map((figure) => (
-                                            <TableRow key={figure.player}>
+                                            <TableRow key={figure.playerId}>
                                                 <TableCell className="px-2 py-2 text-xs font-medium">
                                                     {figure.player}
                                                 </TableCell>
@@ -2075,7 +2176,7 @@ export default function ScoringIndex(props: PageProps) {
                                     </TableHeader>
                                     <TableBody>
                                         {bowlingFigures.map((figure) => (
-                                            <TableRow key={figure.name}>
+                                            <TableRow key={figure.playerId}>
                                                 <TableCell className="font-medium">
                                                     {figure.name}
                                                 </TableCell>

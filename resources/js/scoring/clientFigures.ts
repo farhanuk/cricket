@@ -8,6 +8,7 @@ export type OverStripDelivery = {
 };
 
 export type BattingFigure = {
+    playerId: number;
     player: string;
     runs: number;
     balls: number;
@@ -18,6 +19,7 @@ export type BattingFigure = {
 };
 
 export type BowlingFigure = {
+    playerId: number;
     name: string;
     overs: string;
     runs: number;
@@ -271,15 +273,27 @@ export function battingFiguresFromLog(
 
             return left.firstIndex - right.firstIndex;
         })
-        .map(({ player, runs, balls, fours, fives, sixes, dismissals }) => ({
-            player,
-            runs,
-            balls,
-            fours,
-            fives,
-            sixes,
-            dismissals,
-        }));
+        .map(
+            ({
+                playerId,
+                player,
+                runs,
+                balls,
+                fours,
+                fives,
+                sixes,
+                dismissals,
+            }) => ({
+                playerId,
+                player,
+                runs,
+                balls,
+                fours,
+                fives,
+                sixes,
+                dismissals,
+            }),
+        );
 }
 
 export function bowlingFiguresFromLog(
@@ -339,9 +353,9 @@ export function bowlingFiguresFromLog(
         }
     });
 
-    return [...byBowler.values()]
-        .sort((left, right) => left.name.localeCompare(right.name))
-        .map((stats) => {
+    return [...byBowler.entries()]
+        .sort((left, right) => left[1].name.localeCompare(right[1].name))
+        .map(([playerId, stats]) => {
             const oversDecimal = stats.countingBalls / fixture.balls_per_over;
             const economy =
                 oversDecimal > 0
@@ -349,6 +363,7 @@ export function bowlingFiguresFromLog(
                     : 0;
 
             return {
+                playerId,
                 name: stats.name,
                 overs: formatOvers(stats.countingBalls, fixture.balls_per_over),
                 runs: stats.runs,
