@@ -41,21 +41,25 @@ Stumped is an app for scoring and running an indoor 8-a-side pairs-format cricke
 
 ## Deployment
 
-The server runs **PHP only** (Cloudways Node v20 is too old for **vite-plus**). Frontend assets are built on **Node 22** in CI or locally, then copied to production.
+### Why assets build in CI (not on the server)
 
-### Primary: GitHub Actions (push to `main`)
+Cloudways ships **Node v20**; **vite-plus** needs **Node 22**. The app server never runs `npm run build`. Assets are compiled on the **GitHub Actions** runner (or on your laptop for the manual fallback), then rsynced to production. **`deploy.sh`** on the server only runs Composer, SQLite backup, migrations, and cache clears, with **`php` pinned to 8.4** via a PATH shim.
+
+### Primary: push to `main`
 
 Workflow: [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)
 
-On every push to **`main`** (and via **Actions → deploy → Run workflow**), the runner:
+**Trigger:** every push to **`main`**, or **Actions → deploy → Run workflow** (`workflow_dispatch`) to re-ship without a new commit. **Concurrency** (`deploy-${{ github.ref }}`, cancel in progress) stops overlapping deploys for the same branch.
 
-1. Installs PHP 8.4 + Composer and Node 22 + `npm ci`
-2. Runs **`php artisan test`** and **`npm run test:js`** — deploy stops if either fails
-3. Runs **`npm run build`**
-4. SSHs to Cloudways, clears `public/build`, **rsyncs** the repo (including `public/build`) without `--delete`, excluding `.env`, `storage/`, SQLite files, `vendor`, etc.
-5. SSHs and runs **`bash deploy.sh`** (Composer prod install, SQLite backup under `storage/db-backups/`, migrate, `optimize:clear`)
+**Pipeline:**
 
-Add these **repository secrets** (Settings → Secrets and variables → Actions):
+1. PHP **8.4** + `composer install`; Node **22** + `npm ci`
+2. **`npm run build`** (writes `public/build/manifest.json` — required before Inertia feature tests)
+3. **`php artisan test`** and **`npm run test:js`** — deploy aborts if either fails
+4. SSH: clear remote `public/build`, then **rsync** the checkout (including `public/build`) to `~/${DEPLOY_PATH}/` — **no `--delete`**; excludes `.env`, `storage/`, SQLite files, `vendor`, `node_modules`, `.git`, `.github`, and Cloudways/chisel platform files
+5. SSH: **`bash deploy.sh`** — `composer install --no-dev`, copy `database/database.sqlite` to `storage/db-backups/` when present, **`migrate --force`**, **`optimize:clear`**
+
+**Required GitHub secrets** (Settings → Secrets and variables → Actions):
 
 | Secret            | Purpose                                           |
 | ----------------- | ------------------------------------------------- |
@@ -64,30 +68,20 @@ Add these **repository secrets** (Settings → Secrets and variables → Actions
 | `SSH_USER`        | SSH username (e.g. Cloudways master user)         |
 | `DEPLOY_PATH`     | App root **under** `~`, e.g. `public_html`        |
 
-`DEPLOY_PATH` must match the directory where `deploy.sh` lives (`~/${DEPLOY_PATH}`).
+`DEPLOY_PATH` is where `deploy.sh` lives (`~/${DEPLOY_PATH}`).
+
+### CI (not deploy): `tests.yml`
+
+[`.github/workflows/tests.yml`](.github/workflows/tests.yml) runs on **pull requests** and **pushes to branches other than `main`**. It builds assets with Node 22, then runs **`composer ci:check`** (`vp check`, Pint, `php artisan test`). Pushes to **`main`** rely on **deploy.yml** for tests so the suite is not duplicated.
 
 ### Manual fallback
 
-Use when CI is unavailable or you need a targeted asset-only push.
+When GitHub Actions is unavailable:
 
-1. Copy `.deploy.env.example` to **`.deploy.env`** (gitignored): `DEPLOY_SSH`, `DEPLOY_REMOTE_BUILD_DIR`.
-
-2. **Assets only** (local Node 22):
-
-    ```bash
-    npm run deploy:assets
-    ```
-
-3. **Code** — Cloudways **Start Deployment** (git pull) or rely on your own rsync.
-
-4. **Server** — SSH to the app root:
-
-    ```bash
-    bash deploy.sh
-    ```
+1. **`npm run deploy:assets`** — local Node 22 build + rsync of `public/build/` (configure **`.deploy.env`** from `.deploy.env.example`)
+2. **Cloudways → Start Deployment** (git pull for application code)
+3. SSH to the app root: **`bash deploy.sh`**
 
 ### Deploy notes
 
-- **`deploy.sh`** pins PHP 8.4 via a PATH shim; it does **not** run npm.
-- Before migrate, **`deploy.sh`** copies `database/database.sqlite` to `storage/db-backups/db-YYYYMMDD-HHMMSS.sqlite` when that file exists.
 - **Never run a destructive migration** until any required **data backfill** is verified on a copy of production data.
