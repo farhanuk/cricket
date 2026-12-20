@@ -38,6 +38,7 @@ import {
     previousOverBowlerId,
     type OverStripDelivery,
 } from '@/scoring/clientFigures';
+import { displayPlayerName } from '@/scoring/displayPlayerName';
 import { generateClientUuid } from '@/scoring/deliveryLog';
 import { countingDeliveriesFromList, deriveState } from '@/scoring/deriveState';
 import {
@@ -490,8 +491,6 @@ export default function ScoringIndex(props: PageProps) {
     const { auth } = usePage().props;
     const isSuperAdmin = auth.user?.role === 'super_admin';
     const canReopenInnings = isSuperAdmin;
-    const usingGuests = usingGuestBatters || usingGuestBowlers;
-
     const sync = useMemo(() => createSyncQueue(innings.id), [innings.id]);
     const sender = useMemo(() => createSender(innings.id), [innings.id]);
     const fixtureConfig = useMemo(
@@ -1559,7 +1558,7 @@ export default function ScoringIndex(props: PageProps) {
                                                     key={player.id}
                                                     value={String(player.id)}
                                                 >
-                                                    {player.name}
+                                                    {displayPlayerName(player)}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>
@@ -1638,7 +1637,7 @@ export default function ScoringIndex(props: PageProps) {
                             <DialogDescription className="text-base">
                                 Block {currentBlockNumber} —{' '}
                                 {currentBlockPlayers
-                                    .map((player) => player.name)
+                                    .map((player) => displayPlayerName(player))
                                     .join(' & ')}
                             </DialogDescription>
                         )}
@@ -1750,12 +1749,7 @@ export default function ScoringIndex(props: PageProps) {
                     </p>
                     {currentBowler && (
                         <p className="text-muted-foreground mt-0.5 text-xs">
-                            Bowler: {currentBowler.name}
-                        </p>
-                    )}
-                    {usingGuests && (
-                        <p className="text-muted-foreground/80 mt-1 text-xs italic">
-                            Guest players — not counted in leaderboards.
+                            Bowler: {displayPlayerName(currentBowler)}
                         </p>
                     )}
                     <div className="mt-2">
@@ -1856,7 +1850,7 @@ export default function ScoringIndex(props: PageProps) {
                                                     {isStriker && (
                                                         <CricketBatIcon className="size-3.5 shrink-0" />
                                                     )}
-                                                    {player.name}
+                                                    {displayPlayerName(player)}
                                                 </span>
                                             </button>
                                         );
@@ -1918,7 +1912,7 @@ export default function ScoringIndex(props: PageProps) {
                                             key={player.id}
                                             value={String(player.id)}
                                         >
-                                            {player.name}
+                                            {displayPlayerName(player)}
                                         </SelectItem>
                                     ))}
                                 </SelectContent>

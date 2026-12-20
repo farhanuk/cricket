@@ -1,4 +1,5 @@
 import { deriveState } from './deriveState';
+import { displayPlayerName } from './displayPlayerName';
 import type { BattingBlockMap, Delivery, FixtureConfig, Player } from './types';
 
 export type OverStripDelivery = {
@@ -39,7 +40,7 @@ function formatOvers(countingBalls: number, ballsPerOver: number): string {
 }
 
 function playerLabel(player: Player): string {
-    return player.name;
+    return displayPlayerName(player);
 }
 
 function overForDeliveryIndex(
@@ -323,7 +324,7 @@ export function bowlingFiguresFromLog(
 
         if (!byBowler.has(bowlerId)) {
             byBowler.set(bowlerId, {
-                name: player?.name ?? `Player ${bowlerId}`,
+                name: player ? displayPlayerName(player) : `Player ${bowlerId}`,
                 countingBalls: 0,
                 runs: 0,
                 wickets: 0,
