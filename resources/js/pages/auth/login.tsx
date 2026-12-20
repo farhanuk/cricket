@@ -105,6 +105,10 @@ export default function Login({ status, canResetPassword }: Props) {
                     </>
                 )}
             </Form>
+
+            <p className="text-muted-foreground text-center text-xs">
+                deploy check ✓
+            </p>
         </>
     );
 }
