@@ -33,12 +33,20 @@ class MatchScorecardPresenter
             $state = $scoringService->state($innings);
             $batting = $statsService->battingCard($innings);
             $individualRecorded = $innings->hasIndividualBatting();
+            $battingTeam = $innings->battingTeam;
+            $bowlingTeam = $fixture->bowlingTeamFor($innings);
+            $battingSideUsingGuests = $battingTeam !== null
+                && $battingTeam->scoringRoster()['using_guests'];
+            $bowlingSideUsingGuests = $bowlingTeam !== null
+                && $bowlingTeam->scoringRoster()['using_guests'];
 
             return [
                 'sequence' => $innings->sequence,
                 'batting_team_id' => $innings->batting_team_id,
                 'batting_side_name' => $fixture->battingSideName($innings),
                 'bowling_side_name' => $fixture->bowlingSideName($innings),
+                'batting_side_using_guests' => $battingSideUsingGuests,
+                'bowling_side_using_guests' => $bowlingSideUsingGuests,
                 'total_runs' => $state['total_runs'],
                 'wickets' => $state['wickets'],
                 'is_complete' => $state['is_complete'],

@@ -42,6 +42,8 @@ export type ScorecardInnings = {
     sequence: number;
     batting_side_name: string;
     bowling_side_name: string;
+    batting_side_using_guests: boolean;
+    bowling_side_using_guests: boolean;
     total_runs: number;
     wickets: number;
     is_complete: boolean;
@@ -275,24 +277,28 @@ export function MatchScorecardContent({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                <div>
-                                    <h3 className="mb-2 text-sm font-semibold">
-                                        Batting — {entry.batting_side_name}
-                                    </h3>
-                                    <BattingTable
-                                        rows={entry.batting}
-                                        individualRecorded={
-                                            entry.batting_individual_recorded
-                                        }
-                                        totalRuns={entry.total_runs}
-                                    />
-                                </div>
-                                <div>
-                                    <h3 className="mb-2 text-sm font-semibold">
-                                        Bowling — {entry.bowling_side_name}
-                                    </h3>
-                                    <BowlingTable rows={entry.bowling} />
-                                </div>
+                                {!entry.batting_side_using_guests && (
+                                    <div>
+                                        <h3 className="mb-2 text-sm font-semibold">
+                                            Batting — {entry.batting_side_name}
+                                        </h3>
+                                        <BattingTable
+                                            rows={entry.batting}
+                                            individualRecorded={
+                                                entry.batting_individual_recorded
+                                            }
+                                            totalRuns={entry.total_runs}
+                                        />
+                                    </div>
+                                )}
+                                {!entry.bowling_side_using_guests && (
+                                    <div>
+                                        <h3 className="mb-2 text-sm font-semibold">
+                                            Bowling — {entry.bowling_side_name}
+                                        </h3>
+                                        <BowlingTable rows={entry.bowling} />
+                                    </div>
+                                )}
                             </CardContent>
                         </Card>
                     ))}
