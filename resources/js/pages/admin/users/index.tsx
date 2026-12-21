@@ -3,6 +3,7 @@ import { Users, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import PasswordInput from '@/components/password-input';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -77,6 +78,11 @@ type AssignFormData = {
     season_id: string;
 };
 
+type PasswordFormData = {
+    password: string;
+    password_confirmation: string;
+};
+
 const emptyCreateForm: CreateFormData = {
     name: '',
     email: '',
@@ -122,6 +128,9 @@ export default function AdminUsersIndex({
     const [createOpen, setCreateOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
     const [assignTarget, setAssignTarget] = useState<AdminUser | null>(null);
+    const [passwordTarget, setPasswordTarget] = useState<AdminUser | null>(
+        null,
+    );
     const [passwordReveal, setPasswordReveal] = useState<string | null>(null);
     const [unassigningKey, setUnassigningKey] = useState<string | null>(null);
 
@@ -132,6 +141,10 @@ export default function AdminUsersIndex({
         season_ids: [],
     });
     const assignForm = useForm<AssignFormData>({ season_id: '' });
+    const passwordForm = useForm<PasswordFormData>({
+        password: '',
+        password_confirmation: '',
+    });
 
     useEffect(() => {
         if (generatedPassword) {
@@ -186,6 +199,18 @@ export default function AdminUsersIndex({
         assignForm.clearErrors();
     };
 
+    const openPasswordReset = (user: AdminUser) => {
+        passwordForm.clearErrors();
+        passwordForm.reset();
+        setPasswordTarget(user);
+    };
+
+    const closePasswordReset = () => {
+        setPasswordTarget(null);
+        passwordForm.reset();
+        passwordForm.clearErrors();
+    };
+
     const submitCreate = (event: FormEvent) => {
         event.preventDefault();
 
@@ -236,6 +261,19 @@ export default function AdminUsersIndex({
         assignForm.post(`/admin/users/${assignTarget.id}/assign`, {
             preserveScroll: true,
             onSuccess: () => closeAssign(),
+        });
+    };
+
+    const submitPasswordReset = (event: FormEvent) => {
+        event.preventDefault();
+
+        if (passwordTarget === null) {
+            return;
+        }
+
+        passwordForm.put(`/admin/users/${passwordTarget.id}/password`, {
+            preserveScroll: true,
+            onSuccess: () => closePasswordReset(),
         });
     };
 
@@ -624,6 +662,90 @@ export default function AdminUsersIndex({
             </Dialog>
 
             <Dialog
+                open={passwordTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        closePasswordReset();
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            {passwordTarget
+                                ? `Reset password for ${passwordTarget.name}`
+                                : 'Reset password'}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Set a new password for this user. They can sign in
+                            with it immediately — nothing is emailed.
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <form onSubmit={submitPasswordReset} className="space-y-4">
+                        <div className="grid gap-2">
+                            <Label htmlFor="reset-password">New password</Label>
+                            <PasswordInput
+                                id="reset-password"
+                                value={passwordForm.data.password}
+                                onChange={(event) =>
+                                    passwordForm.setData(
+                                        'password',
+                                        event.target.value,
+                                    )
+                                }
+                                autoComplete="new-password"
+                                required
+                            />
+                            <InputError
+                                message={passwordForm.errors.password}
+                            />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor="reset-password-confirmation">
+                                Confirm password
+                            </Label>
+                            <PasswordInput
+                                id="reset-password-confirmation"
+                                value={passwordForm.data.password_confirmation}
+                                onChange={(event) =>
+                                    passwordForm.setData(
+                                        'password_confirmation',
+                                        event.target.value,
+                                    )
+                                }
+                                autoComplete="new-password"
+                                required
+                            />
+                            <InputError
+                                message={
+                                    passwordForm.errors.password_confirmation
+                                }
+                            />
+                        </div>
+
+                        <DialogFooter className="gap-2 sm:gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={closePasswordReset}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                type="submit"
+                                disabled={passwordForm.processing}
+                            >
+                                {passwordForm.processing && <Spinner />}
+                                Save password
+                            </Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
                 open={passwordReveal !== null}
                 onOpenChange={(open) => {
                     if (!open) {
@@ -793,6 +915,16 @@ export default function AdminUsersIndex({
                                                         Assign season
                                                     </Button>
                                                 )}
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        openPasswordReset(user)
+                                                    }
+                                                >
+                                                    Reset password
+                                                </Button>
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -891,6 +1023,17 @@ export default function AdminUsersIndex({
                                                 Assign season
                                             </Button>
                                         )}
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="flex-1"
+                                            onClick={() =>
+                                                openPasswordReset(user)
+                                            }
+                                        >
+                                            Reset password
+                                        </Button>
                                     </div>
                                 </div>
                             ))}

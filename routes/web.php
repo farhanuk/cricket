@@ -60,6 +60,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('users', [UserController::class, 'index'])->name('admin.users.index');
             Route::post('users', [UserController::class, 'store'])->name('admin.users.store');
             Route::put('users/{user}', [UserController::class, 'update'])->name('admin.users.update');
+            Route::put('users/{user}/password', [UserController::class, 'updatePassword'])->name('admin.users.password');
             Route::post('users/{user}/assign', [UserController::class, 'assign'])->name('admin.users.assign');
             Route::delete('users/{user}/seasons/{season}', [UserController::class, 'unassign'])->name('admin.users.unassign');
         });

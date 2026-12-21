@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Concerns\PasswordValidationRules;
 use App\Http\Controllers\Controller;
 use App\Models\Season;
 use App\Models\User;
@@ -15,6 +16,8 @@ use Inertia\Response;
 
 class UserController extends Controller
 {
+    use PasswordValidationRules;
+
     /**
      * List all users for admin management.
      */
@@ -105,6 +108,27 @@ class UserController extends Controller
         Inertia::flash('toast', [
             'type' => 'success',
             'message' => __('User updated.'),
+        ]);
+
+        return redirect()->back();
+    }
+
+    /**
+     * Set a user's password without requiring the current password.
+     */
+    public function updatePassword(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'password' => $this->passwordRules(),
+        ]);
+
+        $user->update([
+            'password' => $validated['password'],
+        ]);
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => __('Password updated.'),
         ]);
 
         return redirect()->back();

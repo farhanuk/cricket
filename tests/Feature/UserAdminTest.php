@@ -5,6 +5,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
@@ -70,6 +71,74 @@ it('blocks non-super-admins from user admin routes', function () {
             'season_id' => $season->id,
         ])
         ->assertForbidden();
+});
+
+it('allows a super admin to set a user password', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $user = User::factory()->seasonManager()->create();
+
+    $this->actingAs($admin)
+        ->from(route('admin.users.index'))
+        ->put(route('admin.users.password', $user), [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])
+        ->assertRedirect(route('admin.users.index'));
+
+    $user->refresh();
+
+    expect(Hash::check('new-password', $user->password))->toBeTrue()
+        ->and($user->password)->not->toBe('new-password');
+
+    $this->post(route('logout'));
+
+    $this->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => 'new-password',
+    ])->assertRedirect(route('home', absolute: false));
+
+    $this->assertAuthenticatedAs($user);
+});
+
+it('rejects a too-short or unconfirmed password reset', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $user = User::factory()->seasonManager()->create();
+    $originalHash = $user->password;
+
+    $this->actingAs($admin)
+        ->from(route('admin.users.index'))
+        ->put(route('admin.users.password', $user), [
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ])
+        ->assertRedirect(route('admin.users.index'))
+        ->assertSessionHasErrors('password');
+
+    $this->actingAs($admin)
+        ->from(route('admin.users.index'))
+        ->put(route('admin.users.password', $user), [
+            'password' => 'new-password',
+            'password_confirmation' => 'mismatch-password',
+        ])
+        ->assertRedirect(route('admin.users.index'))
+        ->assertSessionHasErrors('password');
+
+    expect($user->fresh()->password)->toBe($originalHash);
+});
+
+it('forbids a season manager from resetting a user password', function () {
+    $manager = User::factory()->seasonManager()->create();
+    $user = User::factory()->seasonManager()->create();
+    $originalHash = $user->password;
+
+    $this->actingAs($manager)
+        ->put(route('admin.users.password', $user), [
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])
+        ->assertForbidden();
+
+    expect($user->fresh()->password)->toBe($originalHash);
 });
 
 it('does not allow demoting the last super admin', function () {
