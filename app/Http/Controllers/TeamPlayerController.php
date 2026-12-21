@@ -70,25 +70,22 @@ class TeamPlayerController extends Controller
     }
 
     /**
-     * Remove a player belonging to the given team, or deactivate if they have match history.
+     * Permanently remove a player. Super admins only.
+     *
+     * Players with match data are soft-deleted so deliveries and scorecards stay intact.
+     * Players with no match data are hard-deleted.
      */
-    public function destroy(Team $team, Player $player): RedirectResponse
+    public function destroy(Request $request, Team $team, Player $player): RedirectResponse
     {
+        abort_unless($request->user()?->isSuperAdmin(), 403);
         abort_unless($player->team_id === $team->id, 404);
         abort_if($player->is_guest, 404);
 
         if ($player->hasMatchHistory()) {
-            $player->update(['active' => false]);
-
-            Inertia::flash('toast', [
-                'type' => 'success',
-                'message' => __('Player deactivated because they have match history.'),
-            ]);
-
-            return redirect()->back();
+            $player->delete();
+        } else {
+            $player->forceDelete();
         }
-
-        $player->delete();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Player deleted.')]);
 

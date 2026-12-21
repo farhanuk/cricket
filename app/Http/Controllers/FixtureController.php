@@ -12,6 +12,7 @@ use App\Support\SeasonAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -170,8 +171,8 @@ class FixtureController extends Controller
         $validated = $request->validate([
             'pairs' => ['required', 'array', 'size:4'],
             'pairs.*.position' => ['required', 'integer', 'min:1', 'max:4'],
-            'pairs.*.player_a_id' => ['required', 'exists:players,id'],
-            'pairs.*.player_b_id' => ['required', 'exists:players,id'],
+            'pairs.*.player_a_id' => ['required', Rule::exists('players', 'id')->whereNull('deleted_at')],
+            'pairs.*.player_b_id' => ['required', Rule::exists('players', 'id')->whereNull('deleted_at')],
         ]);
 
         $fixture->loadMissing('season.team');

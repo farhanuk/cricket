@@ -63,7 +63,7 @@ class Delivery extends Model
      */
     public function striker(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'striker_id');
+        return $this->belongsTo(Player::class, 'striker_id')->withTrashed();
     }
 
     /**
@@ -71,7 +71,7 @@ class Delivery extends Model
      */
     public function bowler(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'bowler_id');
+        return $this->belongsTo(Player::class, 'bowler_id')->withTrashed();
     }
 
     /**

@@ -35,7 +35,7 @@ class BattingBlock extends Model
      */
     public function playerA(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_a_id');
+        return $this->belongsTo(Player::class, 'player_a_id')->withTrashed();
     }
 
     /**
@@ -43,6 +43,6 @@ class BattingBlock extends Model
      */
     public function playerB(): BelongsTo
     {
-        return $this->belongsTo(Player::class, 'player_b_id');
+        return $this->belongsTo(Player::class, 'player_b_id')->withTrashed();
     }
 }

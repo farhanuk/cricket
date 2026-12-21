@@ -189,7 +189,8 @@ class StatsService
 
             foreach ($innings->deliveries->whereNotNull('striker_id') as $delivery) {
                 // Guest slots are scoreable but excluded from leaderboards.
-                if ($delivery->striker?->is_guest) {
+                // Soft-deleted players stay on match cards but leave the leaderboard.
+                if ($delivery->striker?->is_guest || $delivery->striker?->trashed()) {
                     continue;
                 }
 
@@ -302,7 +303,8 @@ class StatsService
 
             foreach ($innings->deliveries->whereNotNull('bowler_id') as $delivery) {
                 // Guest slots are scoreable but excluded from leaderboards.
-                if ($delivery->bowler?->is_guest) {
+                // Soft-deleted players stay on match cards but leave the leaderboard.
+                if ($delivery->bowler?->is_guest || $delivery->bowler?->trashed()) {
                     continue;
                 }
 
@@ -818,6 +820,6 @@ class StatsService
             return 'Unknown';
         }
 
-        return $player->name;
+        return $player->displayName();
     }
 }

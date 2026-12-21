@@ -13,4 +13,14 @@ describe('displayPlayerName', () => {
             'Alex',
         );
     });
+
+    it('returns Player removed for soft-deleted players', () => {
+        expect(
+            displayPlayerName({
+                name: 'Alex',
+                is_guest: false,
+                deleted: true,
+            }),
+        ).toBe('Player removed');
+    });
 });

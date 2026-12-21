@@ -122,8 +122,16 @@ class ScoringService
                 $currentPair = [
                     'position' => $pair->position,
                     'players' => [
-                        $pair->playerA->only(['id', 'name', 'squad_number']),
-                        $pair->playerB->only(['id', 'name', 'squad_number']),
+                        [
+                            'id' => $pair->playerA->id,
+                            'name' => $pair->playerA->displayName(),
+                            'squad_number' => $pair->playerA->squad_number,
+                        ],
+                        [
+                            'id' => $pair->playerB->id,
+                            'name' => $pair->playerB->displayName(),
+                            'squad_number' => $pair->playerB->squad_number,
+                        ],
                     ],
                 ];
             }
@@ -239,7 +247,7 @@ class ScoringService
             ->get()
             ->map(fn ($pair) => [
                 'position' => $pair->position,
-                'label' => "Pair {$pair->position}: {$pair->playerA->name} & {$pair->playerB->name}",
+                'label' => "Pair {$pair->position}: {$pair->playerA->displayName()} & {$pair->playerB->displayName()}",
             ])
             ->values()
             ->all();

@@ -103,6 +103,7 @@ class ScoringController extends Controller
         $mapPlayer = fn (Player $player) => [
             ...$player->only(['id', 'name', 'squad_number']),
             'is_guest' => (bool) $player->is_guest,
+            'deleted' => $player->trashed(),
         ];
 
         $battingPlayers = $this->rosterPlayersForScoringUi($battingTeam, $battingRoster)
@@ -123,7 +124,7 @@ class ScoringController extends Controller
             $missingIds = array_values(array_diff($blockPlayerIds, $knownIds));
 
             if ($missingIds !== []) {
-                $extras = Player::query()
+                $extras = Player::withTrashed()
                     ->whereIn('id', $missingIds)
                     ->get()
                     ->map($mapPlayer);
@@ -146,7 +147,7 @@ class ScoringController extends Controller
         $missingBowlerIds = array_values(array_diff($bowlerIds, $knownBowlerIds));
 
         if ($missingBowlerIds !== []) {
-            $extraBowlers = Player::query()
+            $extraBowlers = Player::withTrashed()
                 ->whereIn('id', $missingBowlerIds)
                 ->get()
                 ->map($mapPlayer);
@@ -231,8 +232,8 @@ class ScoringController extends Controller
 
         $validated = $request->validate([
             'block_number' => ['required', 'integer', 'min:1', 'max:4'],
-            'player_a_id' => ['nullable', 'integer', 'exists:players,id'],
-            'player_b_id' => ['nullable', 'integer', 'exists:players,id'],
+            'player_a_id' => ['nullable', 'integer', Rule::exists('players', 'id')->whereNull('deleted_at')],
+            'player_b_id' => ['nullable', 'integer', Rule::exists('players', 'id')->whereNull('deleted_at')],
             'player_a_guest' => ['sometimes', 'boolean'],
             'player_b_guest' => ['sometimes', 'boolean'],
             'player_a_guest_name' => ['nullable', 'string', 'max:80'],
@@ -377,8 +378,8 @@ class ScoringController extends Controller
         SeasonAccess::authorizeUnlockedMutation($request->user(), $innings);
 
         $validated = $request->validate([
-            'striker_id' => ['required', 'exists:players,id'],
-            'bowler_id' => ['nullable', 'integer', 'exists:players,id'],
+            'striker_id' => ['required', Rule::exists('players', 'id')->whereNull('deleted_at')],
+            'bowler_id' => ['nullable', 'integer', Rule::exists('players', 'id')->whereNull('deleted_at')],
             'bowler_guest' => ['sometimes', 'boolean'],
             'bowler_guest_name' => ['nullable', 'string', 'max:80'],
             'runs' => ['required', 'integer', 'min:-5', 'max:20'],

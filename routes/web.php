@@ -28,7 +28,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('teams/{team}/players', [TeamPlayerController::class, 'index'])->name('teams.players.index');
     Route::post('teams/{team}/players', [TeamPlayerController::class, 'store'])->name('teams.players.store');
     Route::put('teams/{team}/players/{player}', [TeamPlayerController::class, 'update'])->name('teams.players.update');
-    Route::delete('teams/{team}/players/{player}', [TeamPlayerController::class, 'destroy'])->name('teams.players.destroy');
+    Route::delete('teams/{team}/players/{player}', [TeamPlayerController::class, 'destroy'])
+        ->middleware('super_admin')
+        ->name('teams.players.destroy');
     Route::get('fixtures', [FixtureController::class, 'index'])->name('fixtures.index');
     Route::get('fixtures/create', [FixtureController::class, 'create'])->name('fixtures.create');
     Route::post('fixtures', [FixtureController::class, 'store'])->name('fixtures.store');

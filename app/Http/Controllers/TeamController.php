@@ -116,7 +116,7 @@ class TeamController extends Controller
 
     protected function hasPlayersInDeliveries(Team $team): bool
     {
-        $playerIds = $team->players()->pluck('id');
+        $playerIds = $team->players()->withTrashed()->pluck('id');
 
         if ($playerIds->isEmpty()) {
             return false;

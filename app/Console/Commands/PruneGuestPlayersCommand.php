@@ -26,7 +26,7 @@ class PruneGuestPlayersCommand extends Command
         $deleted = Player::query()
             ->where('is_guest', true)
             ->whereNotIn('id', $referencedIds)
-            ->delete();
+            ->forceDelete();
 
         $this->info("Deleted {$deleted} unreferenced guest player(s).");
 

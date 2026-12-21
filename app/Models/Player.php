@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -19,13 +20,14 @@ use Illuminate\Support\Carbon;
  * @property bool $is_guest
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  * @property-read Team $team
  */
 #[Fillable(['team_id', 'name', 'squad_number', 'active', 'is_guest'])]
 class Player extends Model
 {
     /** @use HasFactory<PlayerFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /**
      * @return BelongsTo<Team, $this>
@@ -65,6 +67,18 @@ class Player extends Model
             });
     }
 
+    /**
+     * Display name for scorecards and match views.
+     */
+    public function displayName(): string
+    {
+        if ($this->trashed()) {
+            return 'Player removed';
+        }
+
+        return $this->name;
+    }
+
     public function hasMatchHistory(): bool
     {
         if (Delivery::query()
@@ -77,6 +91,15 @@ class Player extends Model
         }
 
         if (Selection::query()->where('player_id', $this->id)->exists()) {
+            return true;
+        }
+
+        if (BattingBlock::query()
+            ->where(function ($query) {
+                $query->where('player_a_id', $this->id)
+                    ->orWhere('player_b_id', $this->id);
+            })
+            ->exists()) {
             return true;
         }
 

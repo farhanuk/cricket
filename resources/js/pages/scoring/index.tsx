@@ -575,15 +575,21 @@ export default function ScoringIndex(props: PageProps) {
     const rosterBatters = useMemo(
         () =>
             usingGuestBatters
-                ? knownBatters
-                : knownBatters.filter((player) => player.is_guest !== true),
+                ? knownBatters.filter((player) => player.deleted !== true)
+                : knownBatters.filter(
+                      (player) =>
+                          player.is_guest !== true && player.deleted !== true,
+                  ),
         [knownBatters, usingGuestBatters],
     );
 
     const currentBlockNumber = state.current_block_number ?? 1;
     const currentBlockEntry = blockMap[currentBlockNumber];
     const currentBlockPlayers = useMemo(
-        () => playersForBlock(currentBlockEntry, knownBatters),
+        () =>
+            playersForBlock(currentBlockEntry, knownBatters).filter(
+                (player) => player.deleted !== true,
+            ),
         [currentBlockEntry, knownBatters],
     );
 
@@ -649,8 +655,11 @@ export default function ScoringIndex(props: PageProps) {
     const rosterBowlers = useMemo(
         () =>
             usingGuestBowlers
-                ? knownBowlers
-                : knownBowlers.filter((player) => player.is_guest !== true),
+                ? knownBowlers.filter((player) => player.deleted !== true)
+                : knownBowlers.filter(
+                      (player) =>
+                          player.is_guest !== true && player.deleted !== true,
+                  ),
         [knownBowlers, usingGuestBowlers],
     );
 

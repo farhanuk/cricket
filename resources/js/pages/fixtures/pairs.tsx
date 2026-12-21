@@ -25,6 +25,7 @@ type Player = {
     id: number;
     name: string;
     squad_number: number | null;
+    deleted?: boolean;
 };
 
 type ExistingPair = {
@@ -66,7 +67,7 @@ function buildInitialPairs(pairs: ExistingPair[]): PairSlot[] {
 }
 
 function formatPlayerLabel(player: Player): string {
-    return player.name;
+    return player.deleted ? 'Player removed' : player.name;
 }
 
 function getAllSelectedIds(pairs: PairSlot[]): number[] {

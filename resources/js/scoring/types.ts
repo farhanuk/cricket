@@ -19,6 +19,7 @@ export type Player = {
     name: string;
     squad_number: number | null;
     is_guest?: boolean;
+    deleted?: boolean;
 };
 
 export type InningsType = 'ours' | 'opposition';

@@ -1,4 +1,4 @@
-import { router, useForm } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import Heading from '@/components/heading';
@@ -64,6 +64,9 @@ export function PlayerRoster({
     emptyDescription = 'Add your first player to start building the squad.',
     headerBefore,
 }: PlayerRosterProps) {
+    const { auth } = usePage().props;
+    const canDelete = auth.user?.role === 'super_admin';
+
     const [formOpen, setFormOpen] = useState(false);
     const [editingPlayer, setEditingPlayer] = useState<RosterPlayer | null>(
         null,
@@ -225,13 +228,13 @@ export function PlayerRoster({
                     <DialogHeader>
                         <DialogTitle>
                             {deleteTarget?.name
-                                ? `Remove ${deleteTarget.name}?`
-                                : 'Remove player?'}
+                                ? `Delete ${deleteTarget.name}?`
+                                : 'Delete player?'}
                         </DialogTitle>
                         <DialogDescription>
-                            Players with match history (pairs, deliveries, or
-                            recorded balls) will be deactivated instead of
-                            deleted so stats stay intact.
+                            This permanently deletes the player from the roster
+                            and leaderboards. Past matches will show “Player
+                            removed”. Team totals and results stay the same.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="gap-2 sm:gap-2">
@@ -249,7 +252,7 @@ export function PlayerRoster({
                             onClick={confirmDelete}
                         >
                             {deleting && <Spinner />}
-                            Delete / deactivate
+                            Delete
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -326,16 +329,20 @@ export function PlayerRoster({
                                                 >
                                                     Edit
                                                 </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="destructive"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setDeleteTarget(player)
-                                                    }
-                                                >
-                                                    Delete
-                                                </Button>
+                                                {canDelete ? (
+                                                    <Button
+                                                        type="button"
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setDeleteTarget(
+                                                                player,
+                                                            )
+                                                        }
+                                                    >
+                                                        Delete
+                                                    </Button>
+                                                ) : null}
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -378,18 +385,20 @@ export function PlayerRoster({
                                         >
                                             <Pencil className="size-4" />
                                         </Button>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="icon"
-                                            className="text-destructive hover:text-destructive size-9"
-                                            onClick={() =>
-                                                setDeleteTarget(player)
-                                            }
-                                            aria-label={`Delete ${player.name}`}
-                                        >
-                                            <Trash2 className="size-4" />
-                                        </Button>
+                                        {canDelete ? (
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon"
+                                                className="text-destructive hover:text-destructive size-9"
+                                                onClick={() =>
+                                                    setDeleteTarget(player)
+                                                }
+                                                aria-label={`Delete ${player.name}`}
+                                            >
+                                                <Trash2 className="size-4" />
+                                            </Button>
+                                        ) : null}
                                     </div>
                                 </div>
                             ))}
