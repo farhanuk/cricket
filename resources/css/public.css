@@ -593,3 +593,35 @@
     opacity: 0.7;
     cursor: not-allowed;
 }
+
+/* —— Signed-in app shell (home via HomeLayout) —— */
+.public-shell.public-shell--in-app {
+    min-height: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+}
+
+.public-shell--in-app .public-section {
+    margin-bottom: 0;
+    font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+}
+
+.public-shell--in-app .public-controls--in-app {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.public-shell--in-app .public-controls--in-app .public-select {
+    min-width: 8.5rem;
+    max-width: 10.5rem;
+    font-size: 13px;
+    line-height: 1.2;
+    padding: 0.5rem 2rem 0.5rem 0.75rem;
+    background-position: right 0.65rem center;
+    background-size: 10px 6px;
+}

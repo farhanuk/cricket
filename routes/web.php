@@ -1,13 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\UserController;
-use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FixtureController;
 use App\Http\Controllers\MatchController;
 use App\Http\Controllers\PublicController;
 use App\Http\Controllers\ScoringController;
 use App\Http\Controllers\SeasonController;
-use App\Http\Controllers\StatsController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TeamPlayerController;
 use Illuminate\Support\Facades\Route;
@@ -23,7 +21,6 @@ Route::middleware('public_gate')->group(function () {
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('teams', [TeamController::class, 'index'])->name('teams.index');
     Route::post('teams', [TeamController::class, 'store'])->name('teams.store');
     Route::put('teams/{team}', [TeamController::class, 'update'])->name('teams.update');
@@ -42,7 +39,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('fixtures/{fixture}/pairs', [FixtureController::class, 'storePairs'])->name('fixtures.pairs.store');
     Route::get('fixtures/{fixture}/match', [MatchController::class, 'show'])->name('fixtures.match');
     Route::get('fixtures/{fixture}/scorecard', [MatchController::class, 'scorecard'])->name('fixtures.scorecard');
-    Route::get('stats', [StatsController::class, 'index'])->name('stats.index');
     Route::post('fixtures/{fixture}/score', [ScoringController::class, 'start'])->name('scoring.start');
     Route::get('innings/{innings}/score', [ScoringController::class, 'show'])->name('scoring.show');
     Route::post('innings/{innings}/blocks', [ScoringController::class, 'storeBlock'])->name('scoring.blocks.store');

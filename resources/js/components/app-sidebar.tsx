@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    BarChart3,
     BookOpen,
     Calendar,
     CalendarRange,
@@ -22,14 +21,14 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
+import { home } from '@/routes';
 import { index as fixturesIndex } from '@/routes/fixtures';
 import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
     {
-        title: 'Dashboard',
-        href: dashboard(),
+        title: 'Home',
+        href: home(),
         icon: LayoutGrid,
     },
     {
@@ -41,11 +40,6 @@ const mainNavItems: NavItem[] = [
         title: 'Fixtures',
         href: fixturesIndex(),
         icon: Calendar,
-    },
-    {
-        title: 'Stats',
-        href: '/stats',
-        icon: BarChart3,
     },
 ];
 
@@ -88,7 +82,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href={home()} prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

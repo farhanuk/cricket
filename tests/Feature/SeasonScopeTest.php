@@ -146,7 +146,7 @@ it('forbids a season manager from mutating scoring in an unassigned season', fun
         ->assertForbidden();
 });
 
-it('scopes dashboard and stats to a season managers assigned seasons only', function () {
+it('scopes home season filters to a season managers assigned seasons only', function () {
     [
         'seasonA' => $seasonA,
         'seasonB' => $seasonB,
@@ -156,28 +156,15 @@ it('scopes dashboard and stats to a season managers assigned seasons only', func
     $manager->managedSeasons()->attach($seasonA);
 
     $this->actingAs($manager)
-        ->get(route('dashboard'))
+        ->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('dashboard')
+            ->component('public/home')
             ->where('selectedSeasonId', $seasonA->id)
-            ->where('season.id', $seasonA->id)
             ->has('seasons', 1)
             ->where('seasons.0.id', $seasonA->id));
 
     $this->actingAs($manager)
-        ->get(route('stats.index'))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->component('stats/index')
-            ->where('selectedSeasonId', $seasonA->id)
-            ->has('seasons', 1));
-
-    $this->actingAs($manager)
-        ->get(route('stats.index', ['season' => $seasonB->id]))
-        ->assertForbidden();
-
-    $this->actingAs($manager)
-        ->get(route('dashboard', ['season' => $seasonB->id]))
+        ->get(route('home', ['season' => $seasonB->id]))
         ->assertForbidden();
 });

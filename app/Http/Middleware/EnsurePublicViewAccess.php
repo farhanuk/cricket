@@ -17,6 +17,10 @@ class EnsurePublicViewAccess
      */
     public function handle(Request $request, Closure $next): Response
     {
+        if ($request->user() !== null) {
+            return $next($request);
+        }
+
         if (! config('public.require_password')) {
             return $next($request);
         }

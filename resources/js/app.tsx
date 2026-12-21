@@ -18,6 +18,8 @@ void createInertiaApp({
                 return null;
             case name === 'public/enter':
                 return null;
+            case name === 'public/home':
+                return null;
             case name.startsWith('public/'):
                 return PublicLayout;
             case name.startsWith('auth/'):

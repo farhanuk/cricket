@@ -10,18 +10,21 @@ class DashboardTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guests_are_redirected_to_the_login_page()
+    public function test_guests_can_use_the_public_home_with_gate_disabled(): void
     {
-        $response = $this->get(route('dashboard'));
-        $response->assertRedirect(route('login'));
+        config(['public.require_password' => false]);
+
+        $this->get(route('home'))
+            ->assertOk();
     }
 
-    public function test_authenticated_users_can_visit_the_dashboard()
+    public function test_authenticated_users_land_on_home(): void
     {
         $user = User::factory()->create();
         $this->actingAs($user);
 
-        $response = $this->get(route('dashboard'));
-        $response->assertOk();
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('public/home'));
     }
 }

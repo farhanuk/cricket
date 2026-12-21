@@ -50,7 +50,7 @@ export default defineConfig({
                 background_color: '#202023',
                 display: 'standalone',
                 scope: '/',
-                start_url: '/dashboard',
+                start_url: '/',
                 icons: [
                     {
                         src: '/pwa-192x192.png',

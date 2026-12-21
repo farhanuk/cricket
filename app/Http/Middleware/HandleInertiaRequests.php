@@ -35,17 +35,17 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $isPublicSurface = $request->routeIs('home', 'public.*');
+        $isPublicGuestSurface = $request->routeIs('home', 'public.*')
+            && $request->user() === null;
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'noindex' => $isPublicSurface,
-            'auth' => $isPublicSurface
+            'noindex' => $isPublicGuestSurface,
+            'auth' => $isPublicGuestSurface
                 ? [
-                    // Public pages never expose user accounts/emails.
                     'user' => null,
-                    'can_manage' => $request->user() !== null,
+                    'can_manage' => false,
                 ]
                 : [
                     'user' => $request->user(),

@@ -9,6 +9,7 @@ use App\Models\Team;
 use App\Services\ScoringService;
 use App\Services\StatsService;
 use App\Support\MatchScorecardPresenter;
+use App\Support\SeasonAccess;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -126,16 +127,29 @@ class PublicController extends Controller
      */
     protected function publicFilterContext(Request $request): array
     {
-        $seasons = Season::query()
-            ->orderByDesc('id')
-            ->get(['id', 'name', 'team_id']);
-
         $teams = Team::query()
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        $season = $this->resolveSeason($request, $seasons);
         $team = $this->resolveTeam($request, $teams);
+
+        $user = $request->user();
+
+        if ($user !== null) {
+            $seasons = SeasonAccess::seasonsFor($user);
+
+            $season = $user->isSuperAdmin()
+                ? $this->resolveSeason($request, $seasons)
+                : SeasonAccess::resolveSelectedSeason($request, $seasons);
+
+            return [$seasons, $teams, $season, $team];
+        }
+
+        $seasons = Season::query()
+            ->orderByDesc('id')
+            ->get(['id', 'name', 'team_id']);
+
+        $season = $this->resolveSeason($request, $seasons);
 
         return [$seasons, $teams, $season, $team];
     }

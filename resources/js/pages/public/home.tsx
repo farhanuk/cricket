@@ -1,5 +1,9 @@
-import { Head, Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { useState, type ReactNode } from 'react';
+import Heading from '@/components/heading';
+import PublicHomeFilters from '@/components/public-home-filters';
+import HomeLayout from '@/layouts/home-layout';
+import '../../../css/public.css';
 
 type SeasonOption = {
     id: number;
@@ -96,22 +100,34 @@ function LeaderboardToggle({
     );
 }
 
+type SharedPageProps = {
+    auth: {
+        user?: { role?: string } | null;
+    };
+};
+
 export default function PublicHome({
+    seasons,
+    teams,
+    selectedSeasonId,
+    selectedTeamId,
     standings,
     batting,
     bowling,
     matches,
 }: PageProps) {
+    const { auth } = usePage<SharedPageProps>().props;
+    const inApp = Boolean(auth?.user);
+    const allowAllSeasons = !inApp || auth?.user?.role === 'super_admin';
+
     const [showAllBatting, setShowAllBatting] = useState(false);
     const [showAllBowling, setShowAllBowling] = useState(false);
 
     const visibleBatting = showAllBatting ? batting : batting.slice(0, 10);
     const visibleBowling = showAllBowling ? bowling : bowling.slice(0, 10);
 
-    return (
+    const sections = (
         <>
-            <Head title="Stats" />
-
             <section className="public-section">
                 <h2 className="public-section__title">Standings</h2>
                 <div className="public-table-wrap">
@@ -363,4 +379,34 @@ export default function PublicHome({
             </section>
         </>
     );
+
+    return (
+        <>
+            <Head title="Home" />
+
+            {inApp ? (
+                <div className="public-shell public-shell--in-app flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <Heading
+                            title="Home"
+                            description="Standings, leaderboards, and recent matches"
+                        />
+                        <PublicHomeFilters
+                            seasons={seasons}
+                            teams={teams}
+                            selectedSeasonId={selectedSeasonId}
+                            selectedTeamId={selectedTeamId}
+                            allowAllSeasons={allowAllSeasons}
+                            className="public-controls public-controls--in-app"
+                        />
+                    </div>
+                    {sections}
+                </div>
+            ) : (
+                sections
+            )}
+        </>
+    );
 }
+
+PublicHome.layout = (page: ReactNode) => <HomeLayout>{page}</HomeLayout>;
