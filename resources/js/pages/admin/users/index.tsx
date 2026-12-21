@@ -74,10 +74,6 @@ type EditFormData = {
     season_ids: number[];
 };
 
-type AssignFormData = {
-    season_id: string;
-};
-
 type PasswordFormData = {
     password: string;
     password_confirmation: string;
@@ -127,10 +123,6 @@ export default function AdminUsersIndex({
 }: PageProps) {
     const [createOpen, setCreateOpen] = useState(false);
     const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
-    const [assignTarget, setAssignTarget] = useState<AdminUser | null>(null);
-    const [passwordTarget, setPasswordTarget] = useState<AdminUser | null>(
-        null,
-    );
     const [passwordReveal, setPasswordReveal] = useState<string | null>(null);
     const [unassigningKey, setUnassigningKey] = useState<string | null>(null);
 
@@ -140,7 +132,6 @@ export default function AdminUsersIndex({
         role: 'season_manager',
         season_ids: [],
     });
-    const assignForm = useForm<AssignFormData>({ season_id: '' });
     const passwordForm = useForm<PasswordFormData>({
         password: '',
         password_confirmation: '',
@@ -151,13 +142,6 @@ export default function AdminUsersIndex({
             setPasswordReveal(generatedPassword);
         }
     }, [generatedPassword]);
-
-    const assignedIds = new Set(
-        assignTarget?.managed_seasons.map((season) => season.id) ?? [],
-    );
-    const assignableSeasons = seasons.filter(
-        (season) => !assignedIds.has(season.id),
-    );
 
     const openCreate = () => {
         createForm.clearErrors();
@@ -178,6 +162,8 @@ export default function AdminUsersIndex({
             role: user.role,
             season_ids: user.managed_seasons.map((season) => season.id),
         });
+        passwordForm.reset();
+        passwordForm.clearErrors();
         setEditingUser(user);
     };
 
@@ -185,28 +171,6 @@ export default function AdminUsersIndex({
         setEditingUser(null);
         editForm.reset();
         editForm.clearErrors();
-    };
-
-    const openAssign = (user: AdminUser) => {
-        assignForm.clearErrors();
-        assignForm.setData({ season_id: '' });
-        setAssignTarget(user);
-    };
-
-    const closeAssign = () => {
-        setAssignTarget(null);
-        assignForm.reset();
-        assignForm.clearErrors();
-    };
-
-    const openPasswordReset = (user: AdminUser) => {
-        passwordForm.clearErrors();
-        passwordForm.reset();
-        setPasswordTarget(user);
-    };
-
-    const closePasswordReset = () => {
-        setPasswordTarget(null);
         passwordForm.reset();
         passwordForm.clearErrors();
     };
@@ -247,33 +211,19 @@ export default function AdminUsersIndex({
         });
     };
 
-    const submitAssign = (event: FormEvent) => {
-        event.preventDefault();
-
-        if (assignTarget === null) {
-            return;
-        }
-
-        assignForm.transform((data) => ({
-            season_id: data.season_id ? Number(data.season_id) : null,
-        }));
-
-        assignForm.post(`/admin/users/${assignTarget.id}/assign`, {
-            preserveScroll: true,
-            onSuccess: () => closeAssign(),
-        });
-    };
-
     const submitPasswordReset = (event: FormEvent) => {
         event.preventDefault();
 
-        if (passwordTarget === null) {
+        if (editingUser === null) {
             return;
         }
 
-        passwordForm.put(`/admin/users/${passwordTarget.id}/password`, {
+        passwordForm.put(`/admin/users/${editingUser.id}/password`, {
             preserveScroll: true,
-            onSuccess: () => closePasswordReset(),
+            onSuccess: () => {
+                passwordForm.reset();
+                passwordForm.clearErrors();
+            },
         });
     };
 
@@ -585,104 +535,21 @@ export default function AdminUsersIndex({
                             </Button>
                         </DialogFooter>
                     </form>
-                </DialogContent>
-            </Dialog>
 
-            <Dialog
-                open={assignTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        closeAssign();
-                    }
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            {assignTarget
-                                ? `Assign season to ${assignTarget.name}`
-                                : 'Assign season'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Season managers only see seasons they are assigned
-                            to once scoping is enabled.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={submitAssign} className="space-y-4">
-                        <div className="grid gap-2">
-                            <Label htmlFor="assign-season">Season</Label>
-                            <Select
-                                value={assignForm.data.season_id || undefined}
-                                onValueChange={(value) =>
-                                    assignForm.setData('season_id', value)
-                                }
-                            >
-                                <SelectTrigger
-                                    id="assign-season"
-                                    className="w-full"
-                                >
-                                    <SelectValue placeholder="Select a season" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {assignableSeasons.map((season) => (
-                                        <SelectItem
-                                            key={season.id}
-                                            value={String(season.id)}
-                                        >
-                                            {seasonLabel(season)}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <InputError message={assignForm.errors.season_id} />
+                    <form
+                        onSubmit={submitPasswordReset}
+                        className="space-y-4 border-t pt-4"
+                    >
+                        <div className="space-y-1">
+                            <h3 className="text-sm font-medium">
+                                Reset password
+                            </h3>
+                            <p className="text-muted-foreground text-sm">
+                                Set a new password for this user. They can sign
+                                in with it immediately — nothing is emailed.
+                            </p>
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={closeAssign}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    assignForm.processing ||
-                                    assignableSeasons.length === 0
-                                }
-                            >
-                                {assignForm.processing && <Spinner />}
-                                Assign
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog
-                open={passwordTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        closePasswordReset();
-                    }
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            {passwordTarget
-                                ? `Reset password for ${passwordTarget.name}`
-                                : 'Reset password'}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Set a new password for this user. They can sign in
-                            with it immediately — nothing is emailed.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={submitPasswordReset} className="space-y-4">
                         <div className="grid gap-2">
                             <Label htmlFor="reset-password">New password</Label>
                             <PasswordInput
@@ -695,7 +562,6 @@ export default function AdminUsersIndex({
                                     )
                                 }
                                 autoComplete="new-password"
-                                required
                             />
                             <InputError
                                 message={passwordForm.errors.password}
@@ -716,7 +582,6 @@ export default function AdminUsersIndex({
                                     )
                                 }
                                 autoComplete="new-password"
-                                required
                             />
                             <InputError
                                 message={
@@ -725,22 +590,13 @@ export default function AdminUsersIndex({
                             />
                         </div>
 
-                        <DialogFooter className="gap-2 sm:gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={closePasswordReset}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={passwordForm.processing}
-                            >
-                                {passwordForm.processing && <Spinner />}
-                                Save password
-                            </Button>
-                        </DialogFooter>
+                        <Button
+                            type="submit"
+                            disabled={passwordForm.processing}
+                        >
+                            {passwordForm.processing && <Spinner />}
+                            Set password
+                        </Button>
                     </form>
                 </DialogContent>
             </Dialog>
@@ -891,7 +747,7 @@ export default function AdminUsersIndex({
                                                     </div>
                                                 )}
                                             </TableCell>
-                                            <TableCell className="space-x-2 text-right">
+                                            <TableCell className="text-right">
                                                 <Button
                                                     type="button"
                                                     variant="outline"
@@ -901,29 +757,6 @@ export default function AdminUsersIndex({
                                                     }
                                                 >
                                                     Edit
-                                                </Button>
-                                                {user.role ===
-                                                    'season_manager' && (
-                                                    <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            openAssign(user)
-                                                        }
-                                                    >
-                                                        Assign season
-                                                    </Button>
-                                                )}
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        openPasswordReset(user)
-                                                    }
-                                                >
-                                                    Reset password
                                                 </Button>
                                             </TableCell>
                                         </TableRow>
@@ -1002,39 +835,15 @@ export default function AdminUsersIndex({
                                         </div>
                                     )}
 
-                                    <div className="flex gap-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="flex-1"
-                                            onClick={() => openEdit(user)}
-                                        >
-                                            Edit
-                                        </Button>
-                                        {user.role === 'season_manager' && (
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                className="flex-1"
-                                                onClick={() => openAssign(user)}
-                                            >
-                                                Assign season
-                                            </Button>
-                                        )}
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="flex-1"
-                                            onClick={() =>
-                                                openPasswordReset(user)
-                                            }
-                                        >
-                                            Reset password
-                                        </Button>
-                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="w-full"
+                                        onClick={() => openEdit(user)}
+                                    >
+                                        Edit
+                                    </Button>
                                 </div>
                             ))}
                         </div>

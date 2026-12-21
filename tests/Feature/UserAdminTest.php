@@ -141,6 +141,26 @@ it('forbids a season manager from resetting a user password', function () {
     expect($user->fresh()->password)->toBe($originalHash);
 });
 
+it('allows a super admin to update a season manager seasons from edit', function () {
+    $admin = User::factory()->superAdmin()->create();
+    $manager = User::factory()->seasonManager()->create();
+    $first = Season::factory()->create();
+    $second = Season::factory()->create();
+
+    $manager->managedSeasons()->attach($first);
+
+    $this->actingAs($admin)
+        ->from(route('admin.users.index'))
+        ->put(route('admin.users.update', $manager), [
+            'name' => $manager->name,
+            'role' => User::ROLE_SEASON_MANAGER,
+            'season_ids' => [$second->id],
+        ])
+        ->assertRedirect(route('admin.users.index'));
+
+    expect($manager->fresh()->managedSeasons()->pluck('id')->all())->toBe([$second->id]);
+});
+
 it('does not allow demoting the last super admin', function () {
     $admin = User::factory()->superAdmin()->create();
 
