@@ -308,8 +308,10 @@ it('lists scored matches on the public home page and links to their scorecards',
             ->component('public/home')
             ->has('matches', 1)
             ->where('matches.0.id', $fixture->id)
-            ->has('matches.0.line')
-            ->has('matches.0.scorecard_path'));
+            ->where('matches.0.matchup', $fixture->fresh()->matchLabel())
+            ->where('matches.0.result', 'List Club won by 20 · 120–100')
+            ->has('matches.0.scorecard_path')
+            ->missing('matches.0.line'));
 
     $scorecardPath = route('public.scorecard', $fixture);
 
@@ -318,4 +320,31 @@ it('lists scored matches on the public home page and links to their scorecards',
         ->assertInertia(fn (Assert $page) => $page
             ->component('public/scorecard')
             ->where('fixture.id', $fixture->id));
+});
+
+it('lists only the latest 10 scored matches on the public home page', function () {
+    Config::set('public.require_password', false);
+
+    $team = Team::factory()->create(['name' => 'Home Club']);
+    $season = Season::factory()->for($team)->create();
+
+    $fixtures = collect(range(1, 12))->map(function (int $day) use ($season, $team) {
+        $fixture = createPublicCompletedFixture($season, $team, 80 + $day, 70);
+        $fixture->update(['played_at' => sprintf('2026-12-%02d 12:00:00', $day)]);
+
+        return $fixture->fresh();
+    });
+
+    $latest = $fixtures->sortByDesc('played_at')->values();
+
+    $this->get(route('home', ['season' => $season->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('public/home')
+            ->has('matches', 10)
+            ->where('matches.0.id', $latest[0]->id)
+            ->where('matches.0.date', '12 Dec 2026')
+            ->where('matches.9.id', $latest[9]->id)
+            ->where('matches.9.date', '3 Dec 2026')
+            ->missing('matches.10'));
 });

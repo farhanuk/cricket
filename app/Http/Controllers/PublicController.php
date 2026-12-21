@@ -155,7 +155,7 @@ class PublicController extends Controller
     }
 
     /**
-     * @return list<array{id: int, match_label: string, played_at: string|null, detail: string, scorecard_path: string}>
+     * @return list<array{id: int, date: string|null, matchup: string, result: string, scorecard_path: string}>
      */
     protected function publicMatches(?Season $season, ?Team $team, ScoringService $scoringService): array
     {
@@ -177,14 +177,16 @@ class PublicController extends Controller
         }
 
         return $query
-            ->limit(50)
+            ->limit(10)
             ->get()
             ->map(function (Fixture $fixture) use ($scoringService) {
                 $fixture->loadMissing(['homeTeam', 'awayTeam']);
 
                 return [
                     'id' => $fixture->id,
-                    'line' => $this->publicMatchLine($fixture, $scoringService),
+                    'date' => $fixture->played_at?->format('j M Y'),
+                    'matchup' => $fixture->matchLabel(),
+                    'result' => $this->publicMatchResult($fixture, $scoringService),
                     'scorecard_path' => route('public.scorecard', $fixture),
                 ];
             })
@@ -192,13 +194,8 @@ class PublicController extends Controller
             ->all();
     }
 
-    protected function publicMatchLine(Fixture $fixture, ScoringService $scoringService): string
+    protected function publicMatchResult(Fixture $fixture, ScoringService $scoringService): string
     {
-        $label = $fixture->matchLabel();
-        $date = $fixture->played_at !== null
-            ? $fixture->played_at->format('j M Y')
-            : '—';
-
         $matchComplete = $fixture->innings->count() === 2
             && $fixture->innings->every(fn ($innings) => $innings->completed_at !== null);
 
@@ -207,12 +204,10 @@ class PublicController extends Controller
                 $result = $scoringService->result($fixture);
 
                 if ($result['status'] === 'tie') {
-                    $outcome = "Tied · {$result['home_total']}–{$result['away_total']}";
-                } else {
-                    $outcome = "{$result['winner_name']} won by {$result['margin']} · {$result['home_total']}–{$result['away_total']}";
+                    return "Tied · {$result['home_total']}–{$result['away_total']}";
                 }
 
-                return "{$label} · {$date} · {$outcome}";
+                return "{$result['winner_name']} won by {$result['margin']} · {$result['home_total']}–{$result['away_total']}";
             } catch (RuntimeException) {
                 // Fall through to in-progress summary.
             }
@@ -228,9 +223,7 @@ class PublicController extends Controller
             ->values()
             ->all();
 
-        $score = $parts !== [] ? implode(' – ', $parts) : 'In progress';
-
-        return "{$label} · {$date} · {$score}";
+        return $parts !== [] ? implode(' – ', $parts) : 'In progress';
     }
 
     protected function publicHomeUrl(?Season $season, ?Team $team): string

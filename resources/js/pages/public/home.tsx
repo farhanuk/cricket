@@ -1,9 +1,13 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import Heading from '@/components/heading';
 import PublicHomeFilters from '@/components/public-home-filters';
 import HomeLayout from '@/layouts/home-layout';
 import '../../../css/public.css';
+
+/** Keep standings data and markup; hide the section until it is re-enabled. */
+const SHOW_HOME_STANDINGS = false;
+const HOME_LEADERBOARD_LIMIT = 10;
 
 type SeasonOption = {
     id: number;
@@ -43,7 +47,9 @@ type BowlingRow = {
 
 type MatchRow = {
     id: number;
-    line: string;
+    date: string | null;
+    matchup: string;
+    result: string;
     scorecard_path: string;
 };
 
@@ -80,26 +86,6 @@ function RankBadge({ rank }: { rank: number }) {
     return <span className={className}>{rank}</span>;
 }
 
-function LeaderboardToggle({
-    total,
-    expanded,
-    onToggle,
-}: {
-    total: number;
-    expanded: boolean;
-    onToggle: () => void;
-}) {
-    if (total <= 10) {
-        return null;
-    }
-
-    return (
-        <button type="button" className="public-show-all" onClick={onToggle}>
-            {expanded ? 'Show top 10' : `Show all ${total} players`}
-        </button>
-    );
-}
-
 type SharedPageProps = {
     auth: {
         user?: { role?: string } | null;
@@ -120,39 +106,109 @@ export default function PublicHome({
     const inApp = Boolean(auth?.user);
     const allowAllSeasons = !inApp || auth?.user?.role === 'super_admin';
 
-    const [showAllBatting, setShowAllBatting] = useState(false);
-    const [showAllBowling, setShowAllBowling] = useState(false);
-
-    const visibleBatting = showAllBatting ? batting : batting.slice(0, 10);
-    const visibleBowling = showAllBowling ? bowling : bowling.slice(0, 10);
+    const visibleBatting = batting.slice(0, HOME_LEADERBOARD_LIMIT);
+    const visibleBowling = bowling.slice(0, HOME_LEADERBOARD_LIMIT);
 
     const sections = (
         <>
+            {SHOW_HOME_STANDINGS ? (
+                <section className="public-section">
+                    <h2 className="public-section__title">Standings</h2>
+                    <div className="public-table-wrap">
+                        {standings.length === 0 ? (
+                            <p className="public-empty">No standings yet.</p>
+                        ) : (
+                            <div className="public-table-scroll">
+                                <table className="public-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Team</th>
+                                            <th className="num">P</th>
+                                            <th className="num">W</th>
+                                            <th className="num col-hide-sm">
+                                                L
+                                            </th>
+                                            <th className="num col-hide-sm">
+                                                T
+                                            </th>
+                                            <th className="num">Pts</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {standings.map((row, index) => {
+                                            const rank = index + 1;
+
+                                            return (
+                                                <tr
+                                                    key={row.team}
+                                                    className={
+                                                        rank === 1
+                                                            ? 'is-first'
+                                                            : undefined
+                                                    }
+                                                >
+                                                    <td>
+                                                        <span className="public-name">
+                                                            <RankBadge
+                                                                rank={rank}
+                                                            />
+                                                            <span>
+                                                                {row.team}
+                                                            </span>
+                                                        </span>
+                                                    </td>
+                                                    <td className="num num-muted">
+                                                        {row.played}
+                                                    </td>
+                                                    <td className="num">
+                                                        {row.won}
+                                                    </td>
+                                                    <td className="num num-muted col-hide-sm">
+                                                        {row.lost}
+                                                    </td>
+                                                    <td className="num num-muted col-hide-sm">
+                                                        {row.tied}
+                                                    </td>
+                                                    <td className="num num-key">
+                                                        {row.points}
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+                </section>
+            ) : null}
+
             <section className="public-section">
-                <h2 className="public-section__title">Standings</h2>
+                <h2 className="public-section__title">Batting leaderboard</h2>
                 <div className="public-table-wrap">
-                    {standings.length === 0 ? (
-                        <p className="public-empty">No standings yet.</p>
+                    {batting.length === 0 ? (
+                        <p className="public-empty">No batting stats yet.</p>
                     ) : (
                         <div className="public-table-scroll">
                             <table className="public-table">
                                 <thead>
                                     <tr>
-                                        <th>Team</th>
-                                        <th className="num">P</th>
-                                        <th className="num">W</th>
-                                        <th className="num col-hide-sm">L</th>
-                                        <th className="num col-hide-sm">T</th>
-                                        <th className="num">Pts</th>
+                                        <th>Player</th>
+                                        <th className="num">R</th>
+                                        <th className="num">Inns</th>
+                                        <th className="num col-hide-sm">SR</th>
+                                        <th className="num col-hide-sm">
+                                            Best
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {standings.map((row, index) => {
+                                    {visibleBatting.map((row, index) => {
                                         const rank = index + 1;
 
                                         return (
                                             <tr
-                                                key={row.team}
+                                                key={`${row.player}-${rank}`}
                                                 className={
                                                     rank === 1
                                                         ? 'is-first'
@@ -164,23 +220,36 @@ export default function PublicHome({
                                                         <RankBadge
                                                             rank={rank}
                                                         />
-                                                        <span>{row.team}</span>
+                                                        <span>
+                                                            {row.player}
+                                                        </span>
+                                                        {row.guest ? (
+                                                            <span className="public-guest">
+                                                                guest
+                                                            </span>
+                                                        ) : null}
                                                     </span>
                                                 </td>
+                                                <td
+                                                    className={`num num-key${row.runs < 0 ? ' is-neg' : ''}`}
+                                                >
+                                                    {formatSigned(row.runs)}
+                                                </td>
                                                 <td className="num num-muted">
-                                                    {row.played}
+                                                    {row.innings}
                                                 </td>
-                                                <td className="num">
-                                                    {row.won}
+                                                <td
+                                                    className={`num col-hide-sm${row.strike_rate < 0 ? ' is-neg' : ''}`}
+                                                >
+                                                    {formatSigned(
+                                                        row.strike_rate,
+                                                        1,
+                                                    )}
                                                 </td>
-                                                <td className="num num-muted col-hide-sm">
-                                                    {row.lost}
-                                                </td>
-                                                <td className="num num-muted col-hide-sm">
-                                                    {row.tied}
-                                                </td>
-                                                <td className="num num-key">
-                                                    {row.points}
+                                                <td
+                                                    className={`num col-hide-sm${row.best < 0 ? ' is-neg' : ''}`}
+                                                >
+                                                    {formatSigned(row.best)}
                                                 </td>
                                             </tr>
                                         );
@@ -193,165 +262,67 @@ export default function PublicHome({
             </section>
 
             <section className="public-section">
-                <h2 className="public-section__title">Batting leaderboard</h2>
-                <div className="public-table-wrap">
-                    {batting.length === 0 ? (
-                        <p className="public-empty">No batting stats yet.</p>
-                    ) : (
-                        <>
-                            <div className="public-table-scroll">
-                                <table className="public-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Player</th>
-                                            <th className="num">R</th>
-                                            <th className="num">Inns</th>
-                                            <th className="num col-hide-sm">
-                                                SR
-                                            </th>
-                                            <th className="num col-hide-sm">
-                                                Best
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {visibleBatting.map((row, index) => {
-                                            const rank = index + 1;
-
-                                            return (
-                                                <tr
-                                                    key={`${row.player}-${rank}`}
-                                                    className={
-                                                        rank === 1
-                                                            ? 'is-first'
-                                                            : undefined
-                                                    }
-                                                >
-                                                    <td>
-                                                        <span className="public-name">
-                                                            <RankBadge
-                                                                rank={rank}
-                                                            />
-                                                            <span>
-                                                                {row.player}
-                                                            </span>
-                                                            {row.guest ? (
-                                                                <span className="public-guest">
-                                                                    guest
-                                                                </span>
-                                                            ) : null}
-                                                        </span>
-                                                    </td>
-                                                    <td
-                                                        className={`num num-key${row.runs < 0 ? ' is-neg' : ''}`}
-                                                    >
-                                                        {formatSigned(row.runs)}
-                                                    </td>
-                                                    <td className="num num-muted">
-                                                        {row.innings}
-                                                    </td>
-                                                    <td
-                                                        className={`num col-hide-sm${row.strike_rate < 0 ? ' is-neg' : ''}`}
-                                                    >
-                                                        {formatSigned(
-                                                            row.strike_rate,
-                                                            1,
-                                                        )}
-                                                    </td>
-                                                    <td
-                                                        className={`num col-hide-sm${row.best < 0 ? ' is-neg' : ''}`}
-                                                    >
-                                                        {formatSigned(row.best)}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <LeaderboardToggle
-                                total={batting.length}
-                                expanded={showAllBatting}
-                                onToggle={() =>
-                                    setShowAllBatting((value) => !value)
-                                }
-                            />
-                        </>
-                    )}
-                </div>
-            </section>
-
-            <section className="public-section">
                 <h2 className="public-section__title">Bowling leaderboard</h2>
                 <div className="public-table-wrap">
                     {bowling.length === 0 ? (
                         <p className="public-empty">No bowling stats yet.</p>
                     ) : (
-                        <>
-                            <div className="public-table-scroll">
-                                <table className="public-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Player</th>
-                                            <th className="num">W</th>
-                                            <th className="num">Ov</th>
-                                            <th className="num">Econ</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {visibleBowling.map((row, index) => {
-                                            const rank = index + 1;
+                        <div className="public-table-scroll">
+                            <table className="public-table">
+                                <thead>
+                                    <tr>
+                                        <th>Player</th>
+                                        <th className="num">W</th>
+                                        <th className="num">Ov</th>
+                                        <th className="num">Econ</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {visibleBowling.map((row, index) => {
+                                        const rank = index + 1;
 
-                                            return (
-                                                <tr
-                                                    key={`${row.player}-${rank}`}
-                                                    className={
-                                                        rank === 1
-                                                            ? 'is-first'
-                                                            : undefined
-                                                    }
-                                                >
-                                                    <td>
-                                                        <span className="public-name">
-                                                            <RankBadge
-                                                                rank={rank}
-                                                            />
-                                                            <span>
-                                                                {row.player}
-                                                            </span>
-                                                            {row.guest ? (
-                                                                <span className="public-guest">
-                                                                    guest
-                                                                </span>
-                                                            ) : null}
+                                        return (
+                                            <tr
+                                                key={`${row.player}-${rank}`}
+                                                className={
+                                                    rank === 1
+                                                        ? 'is-first'
+                                                        : undefined
+                                                }
+                                            >
+                                                <td>
+                                                    <span className="public-name">
+                                                        <RankBadge
+                                                            rank={rank}
+                                                        />
+                                                        <span>
+                                                            {row.player}
                                                         </span>
-                                                    </td>
-                                                    <td className="num num-key">
-                                                        {row.wickets}
-                                                    </td>
-                                                    <td className="num num-muted">
-                                                        {row.overs}
-                                                    </td>
-                                                    <td className="num">
-                                                        {formatSigned(
-                                                            row.economy,
-                                                            1,
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
-                            <LeaderboardToggle
-                                total={bowling.length}
-                                expanded={showAllBowling}
-                                onToggle={() =>
-                                    setShowAllBowling((value) => !value)
-                                }
-                            />
-                        </>
+                                                        {row.guest ? (
+                                                            <span className="public-guest">
+                                                                guest
+                                                            </span>
+                                                        ) : null}
+                                                    </span>
+                                                </td>
+                                                <td className="num num-key">
+                                                    {row.wickets}
+                                                </td>
+                                                <td className="num num-muted">
+                                                    {row.overs}
+                                                </td>
+                                                <td className="num">
+                                                    {formatSigned(
+                                                        row.economy,
+                                                        1,
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
                     )}
                 </div>
             </section>
@@ -369,7 +340,17 @@ export default function PublicHome({
                                         href={match.scorecard_path}
                                         className="public-match-list__link"
                                     >
-                                        {match.line}
+                                        <span className="public-match-list__date">
+                                            {match.date ?? '—'}
+                                        </span>
+                                        <span className="public-match-list__body">
+                                            <span className="public-match-list__matchup">
+                                                {match.matchup}
+                                            </span>
+                                            <span className="public-match-list__result">
+                                                {match.result}
+                                            </span>
+                                        </span>
                                     </Link>
                                 </li>
                             ))}
@@ -389,7 +370,7 @@ export default function PublicHome({
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <Heading
                             title="Home"
-                            description="Standings, leaderboards, and recent matches"
+                            description="Leaderboards and recent matches"
                         />
                         <PublicHomeFilters
                             seasons={seasons}
