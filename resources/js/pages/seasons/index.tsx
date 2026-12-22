@@ -1,7 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { CalendarRange } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -264,11 +263,7 @@ export default function SeasonsIndex({ seasons }: PageProps) {
             </Dialog>
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex items-center justify-between gap-4">
-                    <Heading
-                        title="Seasons"
-                        description="Create seasons and track fixtures and managers."
-                    />
+                <div className="flex items-center justify-end gap-4">
                     <Button type="button" onClick={openCreate}>
                         Add season
                     </Button>

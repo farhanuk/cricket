@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Fixture;
+use App\Models\Team;
 use App\Services\ScoringService;
 use App\Services\StatsService;
 use App\Support\MatchScorecardPresenter;
@@ -85,10 +86,24 @@ class MatchController extends Controller
     {
         SeasonAccess::authorizeFixture($request->user(), $fixture);
 
-        return Inertia::render('match/scorecard', MatchScorecardPresenter::forFixture(
-            $fixture,
-            $scoringService,
-            $statsService,
-        ));
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $seasons = SeasonAccess::seasonsFor($user);
+        $teams = Team::query()
+            ->orderBy('name')
+            ->get(['id', 'name']);
+
+        return Inertia::render('match/scorecard', [
+            ...MatchScorecardPresenter::forFixture(
+                $fixture,
+                $scoringService,
+                $statsService,
+            ),
+            'seasons' => $seasons->map->only(['id', 'name'])->values(),
+            'teams' => $teams->map->only(['id', 'name'])->values(),
+            'selectedSeasonId' => null,
+            'selectedTeamId' => null,
+        ]);
     }
 }

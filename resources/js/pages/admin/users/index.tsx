@@ -1,7 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import { Users, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Badge } from '@/components/ui/badge';
@@ -639,11 +638,7 @@ export default function AdminUsersIndex({
             </Dialog>
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex items-center justify-between gap-4">
-                    <Heading
-                        title="Users"
-                        description="Manage accounts, roles, and season assignments."
-                    />
+                <div className="flex items-center justify-end gap-4">
                     <Button type="button" onClick={openCreate}>
                         Add user
                     </Button>

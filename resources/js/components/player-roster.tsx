@@ -1,7 +1,6 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,7 +58,6 @@ export function PlayerRoster({
     players,
     storeUrl,
     playerUrl,
-    title,
     description,
     emptyDescription = 'Add your first player to start building the squad.',
     headerBefore,
@@ -262,7 +260,13 @@ export function PlayerRoster({
                 {headerBefore}
 
                 <div className="flex items-center justify-between gap-4">
-                    <Heading title={title} description={description} />
+                    {description ? (
+                        <p className="text-muted-foreground text-sm">
+                            {description}
+                        </p>
+                    ) : (
+                        <span />
+                    )}
                     <Button type="button" onClick={openCreate}>
                         Add player
                     </Button>

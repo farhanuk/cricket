@@ -1,6 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
-import Heading from '@/components/heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -162,8 +161,7 @@ export default function MatchIndex({
             </Dialog>
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex items-start justify-between gap-4">
-                    <Heading title={fixture.match_label} />
+                <div className="flex items-start justify-end gap-4">
                     <Button
                         type="button"
                         variant="destructive"

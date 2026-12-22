@@ -1,6 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -77,8 +76,6 @@ export default function FixturesCreate({
             <Head title="New fixture" />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <Heading title="New fixture" />
-
                 <form onSubmit={submit} className="max-w-xl space-y-6">
                     <div className="grid gap-2">
                         <Label htmlFor="season_id">Season</Label>

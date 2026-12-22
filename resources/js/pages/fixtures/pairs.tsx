@@ -1,6 +1,5 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import Heading from '@/components/heading';
 import MatchHomeButton from '@/components/match-home-button';
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
@@ -136,8 +135,6 @@ export default function FixturesPairs({ fixture, players, pairs }: PageProps) {
             <MatchHomeButton fixtureId={fixture.id} />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <Heading title={`Batting pairs · ${fixture.match_label}`} />
-
                 <form onSubmit={submit} className="max-w-xl space-y-6">
                     <div className="space-y-4">
                         {form.data.pairs.map((pair, index) => (

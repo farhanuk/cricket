@@ -227,10 +227,7 @@ export function MatchScorecardContent({
     return (
         <div className={className}>
             <div>
-                <h1 className="text-2xl font-semibold tracking-tight">
-                    {fixture.match_label}
-                </h1>
-                <p className="text-muted-foreground mt-1 text-sm">
+                <p className="text-muted-foreground text-sm">
                     {formatDate(fixture.played_at)}
                     {fixture.venue ? ` · ${fixture.venue}` : ''}
                 </p>

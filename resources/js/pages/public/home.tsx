@@ -1,7 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
-import Heading from '@/components/heading';
-import PublicHomeFilters from '@/components/public-home-filters';
 import HomeLayout from '@/layouts/home-layout';
 import '../../../css/public.css';
 
@@ -93,10 +91,6 @@ type SharedPageProps = {
 };
 
 export default function PublicHome({
-    seasons,
-    teams,
-    selectedSeasonId,
-    selectedTeamId,
     standings,
     batting,
     bowling,
@@ -104,7 +98,6 @@ export default function PublicHome({
 }: PageProps) {
     const { auth } = usePage<SharedPageProps>().props;
     const inApp = Boolean(auth?.user);
-    const allowAllSeasons = !inApp || auth?.user?.role === 'super_admin';
 
     const visibleBatting = batting.slice(0, HOME_LEADERBOARD_LIMIT);
     const visibleBowling = bowling.slice(0, HOME_LEADERBOARD_LIMIT);
@@ -367,20 +360,6 @@ export default function PublicHome({
 
             {inApp ? (
                 <div className="public-shell public-shell--in-app flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                        <Heading
-                            title="Home"
-                            description="Leaderboards and recent matches"
-                        />
-                        <PublicHomeFilters
-                            seasons={seasons}
-                            teams={teams}
-                            selectedSeasonId={selectedSeasonId}
-                            selectedTeamId={selectedTeamId}
-                            allowAllSeasons={allowAllSeasons}
-                            className="public-controls public-controls--in-app"
-                        />
-                    </div>
                     {sections}
                 </div>
             ) : (

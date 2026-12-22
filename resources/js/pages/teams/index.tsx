@@ -1,7 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { Pencil, Trash2, Users } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -220,8 +219,7 @@ export default function TeamsIndex({ teams }: PageProps) {
             </Dialog>
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex items-center justify-between gap-4">
-                    <Heading title="Teams" />
+                <div className="flex items-center justify-end gap-4">
                     <Button type="button" onClick={openCreate}>
                         Add team
                     </Button>

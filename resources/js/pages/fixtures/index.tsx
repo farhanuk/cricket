@@ -1,5 +1,4 @@
 import { Head, Link, router } from '@inertiajs/react';
-import Heading from '@/components/heading';
 import SeasonFilter from '@/components/season-filter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -109,8 +108,7 @@ export default function FixturesIndex({
             <Head title="Fixtures" />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <Heading title="Fixtures" />
+                <div className="flex flex-wrap items-center justify-end gap-4">
                     <div className="flex flex-wrap items-center gap-3">
                         <SeasonFilter
                             seasons={seasons}
