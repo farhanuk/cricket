@@ -119,7 +119,68 @@ class PublicController extends Controller
 
         $request->session()->put(EnsurePublicViewAccess::SESSION_KEY, true);
 
-        return redirect()->route('home');
+        $this->restrictIntendedUrlToSameOrigin($request);
+
+        return redirect()->intended(route('home'));
+    }
+
+    /**
+     * Keep the post-gate redirect on this origin only.
+     */
+    protected function restrictIntendedUrlToSameOrigin(Request $request): void
+    {
+        $intended = $request->session()->get('url.intended');
+
+        if (! is_string($intended) || $intended === '') {
+            $request->session()->forget('url.intended');
+
+            return;
+        }
+
+        $safe = $this->sameOriginPath($request, $intended);
+
+        if ($safe === null || $safe === '/enter' || str_starts_with($safe, '/enter?')) {
+            $request->session()->forget('url.intended');
+
+            return;
+        }
+
+        $request->session()->put('url.intended', $safe);
+    }
+
+    protected function sameOriginPath(Request $request, string $url): ?string
+    {
+        if (str_starts_with($url, '//') || str_contains($url, '\\')) {
+            return null;
+        }
+
+        $parts = parse_url($url);
+
+        if ($parts === false) {
+            return null;
+        }
+
+        if (! isset($parts['host'])) {
+            if (! str_starts_with($url, '/')) {
+                return null;
+            }
+
+            return $url;
+        }
+
+        $allowedHosts = array_filter([
+            $request->getHost(),
+            parse_url((string) config('app.url'), PHP_URL_HOST),
+        ]);
+
+        if (! in_array($parts['host'], $allowedHosts, true)) {
+            return null;
+        }
+
+        $path = $parts['path'] ?? '/';
+        $query = isset($parts['query']) ? '?'.$parts['query'] : '';
+
+        return $path.$query;
     }
 
     /**

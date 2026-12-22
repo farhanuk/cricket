@@ -256,6 +256,33 @@ it('requires the shared password for the public scorecard when the gate is enabl
         ->assertInertia(fn (Assert $page) => $page->component('public/scorecard'));
 });
 
+it('redirects back to the intended public page after a correct password', function () {
+    Config::set('public.require_password', true);
+    Config::set('public.password', 'team-password');
+
+    $team = Team::factory()->create(['name' => 'Intended Club']);
+    $season = Season::factory()->for($team)->create();
+    $fixture = createPublicCompletedFixture($season, $team, 100, 90);
+    $scorecard = route('public.scorecard', $fixture);
+
+    $this->get($scorecard)
+        ->assertRedirect(route('public.enter'))
+        ->assertSessionHas('url.intended', $scorecard);
+
+    $this->post(route('public.enter.store'), ['password' => 'team-password'])
+        ->assertRedirect($scorecard)
+        ->assertSessionHas(EnsurePublicViewAccess::SESSION_KEY, true);
+});
+
+it('falls back to home after the password when the intended url is off-origin', function () {
+    Config::set('public.require_password', true);
+    Config::set('public.password', 'team-password');
+
+    $this->withSession(['url.intended' => 'https://evil.example/phish'])
+        ->post(route('public.enter.store'), ['password' => 'team-password'])
+        ->assertRedirect(route('home'));
+});
+
 it('exposes public scorecard figures without user emails, accounts, or admin-only props', function () {
     Config::set('public.require_password', false);
 

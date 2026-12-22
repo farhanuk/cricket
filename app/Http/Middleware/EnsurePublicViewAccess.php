@@ -29,6 +29,6 @@ class EnsurePublicViewAccess
             return $next($request);
         }
 
-        return redirect()->route('public.enter');
+        return redirect()->guest(route('public.enter'));
     }
 }

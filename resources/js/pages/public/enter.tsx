@@ -1,5 +1,6 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import PublicStumpsMark from '@/components/public-stumps-mark';
+import { login } from '@/routes';
 import '../../../css/public.css';
 
 export default function PublicEnter() {
@@ -27,7 +28,7 @@ export default function PublicEnter() {
                     </div>
                     <span className="public-brand__wordmark">Stumped</span>
                     <p className="public-enter-card__hint">
-                        Enter the team password to view stats.
+                        Enter the password to access the stats.
                     </p>
                 </div>
 
@@ -46,7 +47,6 @@ export default function PublicEnter() {
                                 required
                                 autoFocus
                                 autoComplete="current-password"
-                                placeholder="Team password"
                             />
                             {errors.password ? (
                                 <p className="public-enter-error">
@@ -59,6 +59,10 @@ export default function PublicEnter() {
                         </>
                     )}
                 </Form>
+
+                <p className="public-enter-card__account">
+                    Have a full account? <Link href={login()}>Log in here</Link>
+                </p>
             </div>
         </div>
     );

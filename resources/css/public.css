@@ -604,6 +604,20 @@
     font-size: 13px;
 }
 
+.public-shell .public-enter-card__account {
+    margin-top: 16px;
+    color: var(--muted);
+    font-size: 13px;
+    text-align: center;
+}
+
+.public-shell .public-enter-card__account a {
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 .public-shell .public-enter-card label {
     display: block;
     font-size: 13px;
