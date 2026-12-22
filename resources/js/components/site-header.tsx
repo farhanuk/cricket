@@ -65,30 +65,28 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
                                 </Link>
                             ) : null}
 
-                            {variant === 'public' ? (
-                                <button
-                                    type="button"
-                                    className="site-header__theme"
-                                    aria-label={
+                            <button
+                                type="button"
+                                className="site-header__theme"
+                                aria-label={
+                                    resolvedAppearance === 'dark'
+                                        ? 'Switch to light mode'
+                                        : 'Switch to dark mode'
+                                }
+                                onClick={() => {
+                                    updateAppearance(
                                         resolvedAppearance === 'dark'
-                                            ? 'Switch to light mode'
-                                            : 'Switch to dark mode'
-                                    }
-                                    onClick={() => {
-                                        updateAppearance(
-                                            resolvedAppearance === 'dark'
-                                                ? 'light'
-                                                : 'dark',
-                                        );
-                                    }}
-                                >
-                                    {resolvedAppearance === 'dark' ? (
-                                        <Sun />
-                                    ) : (
-                                        <Moon />
-                                    )}
-                                </button>
-                            ) : null}
+                                            ? 'light'
+                                            : 'dark',
+                                    );
+                                }}
+                            >
+                                {resolvedAppearance === 'dark' ? (
+                                    <Sun />
+                                ) : (
+                                    <Moon />
+                                )}
+                            </button>
                         </div>
                     </div>
 
