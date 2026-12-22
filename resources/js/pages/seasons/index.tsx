@@ -1,4 +1,4 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { CalendarRange } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import InputError from '@/components/input-error';
@@ -41,6 +41,7 @@ type Season = {
 
 type PageProps = {
     seasons: Season[];
+    canManageSeasons: boolean;
 };
 
 type SeasonFormData = {
@@ -67,7 +68,9 @@ function formatDate(value: string | null): string {
     });
 }
 
-export default function SeasonsIndex({ seasons }: PageProps) {
+export default function SeasonsIndex({ seasons, canManageSeasons }: PageProps) {
+    const { auth } = usePage().props;
+    const canManage = canManageSeasons || auth.user?.role === 'super_admin';
     const [formOpen, setFormOpen] = useState(false);
     const [editingSeason, setEditingSeason] = useState<Season | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<Season | null>(null);
@@ -263,26 +266,32 @@ export default function SeasonsIndex({ seasons }: PageProps) {
             </Dialog>
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-                <div className="flex items-center justify-end gap-4">
-                    <Button type="button" onClick={openCreate}>
-                        Add season
-                    </Button>
-                </div>
+                {canManage ? (
+                    <div className="flex items-center justify-end gap-4">
+                        <Button type="button" onClick={openCreate}>
+                            Add season
+                        </Button>
+                    </div>
+                ) : null}
 
                 {seasons.length === 0 ? (
                     <div className="border-sidebar-border/70 dark:border-sidebar-border flex flex-col items-center justify-center gap-2 rounded-xl border px-6 py-16 text-center">
                         <CalendarRange className="text-muted-foreground size-8" />
                         <p className="text-lg font-medium">No seasons yet</p>
                         <p className="text-muted-foreground max-w-sm text-sm">
-                            Add a season before creating fixtures.
+                            {canManage
+                                ? 'Add a season before creating fixtures.'
+                                : 'No seasons are assigned to you yet.'}
                         </p>
-                        <Button
-                            type="button"
-                            className="mt-2"
-                            onClick={openCreate}
-                        >
-                            Add season
-                        </Button>
+                        {canManage ? (
+                            <Button
+                                type="button"
+                                className="mt-2"
+                                onClick={openCreate}
+                            >
+                                Add season
+                            </Button>
+                        ) : null}
                     </div>
                 ) : (
                     <>
@@ -294,9 +303,11 @@ export default function SeasonsIndex({ seasons }: PageProps) {
                                         <TableHead>Dates</TableHead>
                                         <TableHead>Fixtures</TableHead>
                                         <TableHead>Managers</TableHead>
-                                        <TableHead className="text-right">
-                                            Actions
-                                        </TableHead>
+                                        {canManage ? (
+                                            <TableHead className="text-right">
+                                                Actions
+                                            </TableHead>
+                                        ) : null}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -339,32 +350,36 @@ export default function SeasonsIndex({ seasons }: PageProps) {
                                                     )}
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="space-x-2 text-right">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        openEdit(season)
-                                                    }
-                                                >
-                                                    Edit
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="destructive"
-                                                    size="sm"
-                                                    disabled={
-                                                        season.fixtures_count >
-                                                        0
-                                                    }
-                                                    onClick={() =>
-                                                        setDeleteTarget(season)
-                                                    }
-                                                >
-                                                    Delete
-                                                </Button>
-                                            </TableCell>
+                                            {canManage ? (
+                                                <TableCell className="space-x-2 text-right">
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            openEdit(season)
+                                                        }
+                                                    >
+                                                        Edit
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        disabled={
+                                                            season.fixtures_count >
+                                                            0
+                                                        }
+                                                        onClick={() =>
+                                                            setDeleteTarget(
+                                                                season,
+                                                            )
+                                                        }
+                                                    >
+                                                        Delete
+                                                    </Button>
+                                                </TableCell>
+                                            ) : null}
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -388,29 +403,33 @@ export default function SeasonsIndex({ seasons }: PageProps) {
                                                 : 'fixtures'}
                                         </p>
                                     </div>
-                                    <div className="flex gap-2">
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="flex-1"
-                                            onClick={() => openEdit(season)}
-                                        >
-                                            Edit
-                                        </Button>
-                                        <Button
-                                            type="button"
-                                            variant="destructive"
-                                            size="sm"
-                                            className="flex-1"
-                                            disabled={season.fixtures_count > 0}
-                                            onClick={() =>
-                                                setDeleteTarget(season)
-                                            }
-                                        >
-                                            Delete
-                                        </Button>
-                                    </div>
+                                    {canManage ? (
+                                        <div className="flex gap-2">
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                className="flex-1"
+                                                onClick={() => openEdit(season)}
+                                            >
+                                                Edit
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="destructive"
+                                                size="sm"
+                                                className="flex-1"
+                                                disabled={
+                                                    season.fixtures_count > 0
+                                                }
+                                                onClick={() =>
+                                                    setDeleteTarget(season)
+                                                }
+                                            >
+                                                Delete
+                                            </Button>
+                                        </div>
+                                    ) : null}
                                 </div>
                             ))}
                         </div>

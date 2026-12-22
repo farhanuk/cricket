@@ -65,7 +65,7 @@ it('blocks season managers from season management routes', function () {
 
     $this->actingAs($manager)
         ->get(route('seasons.index'))
-        ->assertForbidden();
+        ->assertOk();
 
     $this->actingAs($manager)
         ->post(route('seasons.store'), [

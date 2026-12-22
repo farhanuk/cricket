@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Season;
 use App\Models\Team;
+use App\Support\SeasonAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,17 +15,26 @@ class SeasonController extends Controller
     /**
      * Display a listing of seasons.
      */
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $query = Season::query()
+            ->withCount('fixtures')
+            ->with([
+                'managers:id,name',
+                'team:id,name',
+            ])
+            ->orderByDesc('id');
+
+        if (! $user->isSuperAdmin()) {
+            $query->whereIn('id', SeasonAccess::accessibleSeasonIds($user) ?? []);
+        }
+
         return Inertia::render('seasons/index', [
-            'seasons' => Season::query()
-                ->withCount('fixtures')
-                ->with([
-                    'managers:id,name',
-                    'team:id,name',
-                ])
-                ->orderByDesc('id')
-                ->get(['id', 'team_id', 'name', 'starts_on', 'ends_on']),
+            'seasons' => $query->get(['id', 'team_id', 'name', 'starts_on', 'ends_on']),
+            'canManageSeasons' => $user->isSuperAdmin(),
         ]);
     }
 

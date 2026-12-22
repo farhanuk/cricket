@@ -50,8 +50,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('innings/{innings}/complete', [ScoringController::class, 'complete'])->name('scoring.complete');
     Route::post('innings/{innings}/reopen', [ScoringController::class, 'reopen'])->name('scoring.reopen');
 
+    Route::get('seasons', [SeasonController::class, 'index'])->name('seasons.index');
+
     Route::middleware('super_admin')->group(function () {
-        Route::get('seasons', [SeasonController::class, 'index'])->name('seasons.index');
         Route::post('seasons', [SeasonController::class, 'store'])->name('seasons.store');
         Route::put('seasons/{season}', [SeasonController::class, 'update'])->name('seasons.update');
         Route::delete('seasons/{season}', [SeasonController::class, 'destroy'])->name('seasons.destroy');

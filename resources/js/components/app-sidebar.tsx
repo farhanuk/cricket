@@ -74,7 +74,14 @@ export function AppSidebar() {
                       icon: UserCog,
                   },
               ]
-            : mainNavItems;
+            : [
+                  ...mainNavItems,
+                  {
+                      title: 'Seasons',
+                      href: '/seasons',
+                      icon: CalendarRange,
+                  },
+              ];
 
     return (
         <Sidebar collapsible="icon" variant="inset">
