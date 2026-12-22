@@ -20,7 +20,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
 
             <footer className="public-footer">
                 <div className="public-wrap public-footer__inner">
-                    <span>Stumped · indoor cricket stats</span>
+                    <span>Stumped · cricket app created by Farhan</span>
                 </div>
             </footer>
         </div>
