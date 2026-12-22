@@ -40,7 +40,7 @@ type Props = {
 
 const mainNavItems: NavItem[] = [
     {
-        title: 'Home',
+        title: 'Stats',
         href: home(),
         icon: LayoutGrid,
     },

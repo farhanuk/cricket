@@ -356,7 +356,7 @@ export default function PublicHome({
 
     return (
         <>
-            <Head title="Home" />
+            <Head title="Stats" />
 
             {inApp ? (
                 <div className="public-shell public-shell--in-app flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">

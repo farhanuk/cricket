@@ -1,15 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
-    BookOpen,
     Calendar,
     CalendarRange,
-    FolderGit2,
     LayoutGrid,
     Shield,
     UserCog,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
@@ -27,7 +24,7 @@ import type { NavItem } from '@/types';
 
 const mainNavItems: NavItem[] = [
     {
-        title: 'Home',
+        title: 'Stats',
         href: home(),
         icon: LayoutGrid,
     },
@@ -40,19 +37,6 @@ const mainNavItems: NavItem[] = [
         title: 'Fixtures',
         href: fixturesIndex(),
         icon: Calendar,
-    },
-];
-
-const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
     },
 ];
 
@@ -102,7 +86,9 @@ export function AppSidebar() {
             </SidebarContent>
 
             <SidebarFooter>
-                <NavFooter items={footerNavItems} className="mt-auto" />
+                <p className="text-muted-foreground px-2 pb-1 text-xs group-data-[collapsible=icon]:hidden">
+                    Created by Farhan
+                </p>
                 <NavUser />
             </SidebarFooter>
         </Sidebar>

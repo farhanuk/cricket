@@ -8,7 +8,7 @@ export function sitePageTitle(component: string, props: SitePageProps): string {
 
     switch (component) {
         case 'public/home':
-            return 'Home';
+            return 'Stats';
         case 'teams/index':
             return 'Teams';
         case 'teams/players':

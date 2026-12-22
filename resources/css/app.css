@@ -266,7 +266,8 @@
 }
 
 .site-header__theme,
-.site-header__login {
+.site-header__login,
+.site-header__back {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -280,14 +281,16 @@
 }
 
 .public-shell .site-header__theme,
-.public-shell .site-header__login {
+.public-shell .site-header__login,
+.public-shell .site-header__back {
     border-color: var(--line);
     background: var(--card);
     color: var(--ink);
 }
 
 .site-header__theme svg,
-.site-header__login svg {
+.site-header__login svg,
+.site-header__back svg {
     width: 1.05rem;
     height: 1.05rem;
 }

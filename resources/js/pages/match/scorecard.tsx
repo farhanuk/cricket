@@ -1,5 +1,4 @@
 import { Head, Link } from '@inertiajs/react';
-import MatchHomeButton from '@/components/match-home-button';
 import {
     MatchScorecardContent,
     type ScorecardFixture,
@@ -24,8 +23,6 @@ export default function MatchScorecard({
     return (
         <>
             <Head title={`Scorecard · ${fixture.match_label}`} />
-
-            <MatchHomeButton fixtureId={fixture.id} />
 
             <div className="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
                 <MatchScorecardContent

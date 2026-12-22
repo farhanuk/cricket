@@ -26,16 +26,16 @@ const managerNavItems: NavItem[] = [
         startsWith: true,
     },
     {
-        title: 'Home',
-        href: home(),
-        icon: LayoutGrid,
-        startsWith: false,
-    },
-    {
         title: 'Seasons',
         href: '/seasons',
         icon: CalendarRange,
         startsWith: true,
+    },
+    {
+        title: 'Stats',
+        href: home(),
+        icon: LayoutGrid,
+        startsWith: false,
     },
     {
         title: 'Teams',
@@ -76,7 +76,7 @@ export function MobileBottomNav() {
             >
                 {navItems.map((item) => {
                     const active =
-                        item.title === 'Home'
+                        item.title === 'Stats'
                             ? currentUrl === '/'
                             : isCurrentUrl(
                                   item.href,

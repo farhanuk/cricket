@@ -1,8 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
-import { LogIn, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, LogIn, Moon, Sun } from 'lucide-react';
 import PublicHomeFilters from '@/components/public-home-filters';
 import PublicStumpsMark from '@/components/public-stumps-mark';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useAppearance } from '@/hooks/use-appearance';
 import { sitePageTitle } from '@/lib/site-page-title';
 import { login } from '@/routes';
@@ -24,19 +29,32 @@ type SiteHeaderPageProps = {
     teams?: Option[];
     selectedSeasonId?: number | null;
     selectedTeamId?: number | null;
-    fixture?: { match_label?: string } | null;
+    fixture?: { id?: number; match_label?: string } | null;
     team?: { name?: string } | null;
 };
 
+const BACK_TO_MATCH_PAGES = new Set([
+    'scoring/index',
+    'match/scorecard',
+    'public/scorecard',
+    'fixtures/pairs',
+]);
+
 export default function SiteHeader({ variant }: SiteHeaderProps) {
     const page = usePage<SiteHeaderPageProps>();
-    const { seasons, teams, selectedSeasonId, selectedTeamId, auth } =
+    const { seasons, teams, selectedSeasonId, selectedTeamId, auth, fixture } =
         page.props;
     const { resolvedAppearance, updateAppearance } = useAppearance();
     const pageName = sitePageTitle(page.component, page.props);
     const showFilters = Array.isArray(seasons) && Array.isArray(teams);
     const allowAllSeasons = !auth?.user || auth.user.role === 'super_admin';
     const showLogin = !auth?.user;
+    const backToMatchHref =
+        BACK_TO_MATCH_PAGES.has(page.component) &&
+        typeof fixture?.id === 'number' &&
+        Boolean(auth?.user)
+            ? `/fixtures/${fixture.id}/match`
+            : null;
 
     return (
         <header className="site-header">
@@ -55,14 +73,21 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
                         </Link>
 
                         <div className="site-header__actions">
-                            {showLogin ? (
-                                <Link
-                                    href={login()}
-                                    className="site-header__login"
-                                    aria-label="Log in"
-                                >
-                                    <LogIn />
-                                </Link>
+                            {backToMatchHref !== null ? (
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Link
+                                            href={backToMatchHref}
+                                            className="site-header__back"
+                                            aria-label="Back to match"
+                                        >
+                                            <ArrowLeft />
+                                        </Link>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        Back to match
+                                    </TooltipContent>
+                                </Tooltip>
                             ) : null}
 
                             <button
@@ -87,6 +112,16 @@ export default function SiteHeader({ variant }: SiteHeaderProps) {
                                     <Moon />
                                 )}
                             </button>
+
+                            {showLogin ? (
+                                <Link
+                                    href={login()}
+                                    className="site-header__login"
+                                    aria-label="Log in"
+                                >
+                                    <LogIn />
+                                </Link>
+                            ) : null}
                         </div>
                     </div>
 

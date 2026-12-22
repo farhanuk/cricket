@@ -1,5 +1,4 @@
 import { Head, usePage } from '@inertiajs/react';
-import MatchHomeButton from '@/components/match-home-button';
 import { BlockBatsmenPicker } from './components/block-batsmen-picker';
 import { BlockCheckpointDialog } from './components/block-checkpoint-dialog';
 import { BowlerPicker } from './components/bowler-picker';
@@ -68,8 +67,6 @@ export default function ScoringIndex(props: ScoringPageProps) {
     return (
         <>
             <Head title={`Score · ${fixture.match_label}`} />
-
-            <MatchHomeButton fixtureId={fixture.id} />
 
             <BlockBatsmenPicker
                 open={roster.blockSelectionOpen}
