@@ -125,9 +125,47 @@ it('exposes player stats without user emails or accounts in public props', funct
             ->where('auth.user', null)
             ->has('batting')
             ->where('batting.0.player', 'Alex Batter')
+            ->where('batting.0.innings', 1)
             ->missing('batting.0.email')
             ->missing('users')
             ->missing('managers'));
+});
+
+it('exposes batting inns and bowling runs and inns on the stats page', function () {
+    Config::set('public.require_password', false);
+
+    $home = Team::factory()->create();
+    $away = Team::factory()->create();
+    $season = Season::factory()->for($home)->create();
+    $batter = Player::factory()->for($home)->create(['name' => 'Alex Batter']);
+    $bowler = Player::factory()->for($away)->create(['name' => 'Casey Bowler']);
+
+    $fixture = Fixture::factory()->for($season)->create([
+        'home_team_id' => $home->id,
+        'away_team_id' => $away->id,
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+    $innings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $home->id,
+        'sequence' => 1,
+    ]);
+    app(ScoringService::class)->record($innings, [
+        'striker_id' => $batter->id,
+        'bowler_id' => $bowler->id,
+        'runs' => 12,
+    ]);
+
+    $this->get(route('home', ['season' => $season->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('batting.0.player', 'Alex Batter')
+            ->where('batting.0.innings', 1)
+            ->missing('batting.0.matches')
+            ->where('bowling.0.player', 'Casey Bowler')
+            ->where('bowling.0.innings', 1)
+            ->where('bowling.0.runs', 12)
+            ->missing('bowling.0.matches'));
 });
 
 it('excludes fixtures without an away team from public standings', function () {

@@ -232,16 +232,18 @@ class StatsService
             }
         }
 
-        $rows = array_map(function (array $stats) {
+        $rows = [];
+
+        foreach ($byPlayer as $playerId => $stats) {
             $strikeRate = $stats['balls'] > 0
                 ? round($stats['runs'] / $stats['balls'] * 100, 1)
                 : 0.0;
 
-            return [
+            $rows[] = [
                 ...$stats,
                 'strike_rate' => $strikeRate,
             ];
-        }, array_values($byPlayer));
+        }
 
         usort($rows, fn (array $a, array $b) => $b['runs'] <=> $a['runs']);
 
@@ -251,6 +253,7 @@ class StatsService
     /**
      * @return list<array{
      *     player: string,
+     *     innings: int,
      *     overs: string,
      *     runs: int,
      *     wickets: int,
@@ -272,6 +275,7 @@ class StatsService
      * @return list<array{
      *     player: string,
      *     team_id: int|null,
+     *     innings: int,
      *     overs: string,
      *     runs: int,
      *     wickets: int,
@@ -283,7 +287,7 @@ class StatsService
      */
     public function bowlingLeaderboard(?Season $season = null, ?int $teamId = null): array
     {
-        /** @var array<int, array{player: string, team_id: int|null, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int, overs_decimal: float, best_wickets: int, best_runs: int}> $byPlayer */
+        /** @var array<int, array{player: string, team_id: int|null, innings: int, counting_balls: int, runs: int, wickets: int, wides: int, no_balls: int, overs_decimal: float, best_wickets: int, best_runs: int}> $byPlayer */
         $byPlayer = [];
 
         $inningsList = Innings::query()
@@ -320,6 +324,7 @@ class StatsService
                     $byPlayer[$bowlerId] = [
                         'player' => $stats['name'],
                         'team_id' => $stats['team_id'],
+                        'innings' => 0,
                         'counting_balls' => 0,
                         'runs' => 0,
                         'wickets' => 0,
@@ -331,6 +336,7 @@ class StatsService
                     ];
                 }
 
+                $byPlayer[$bowlerId]['innings']++;
                 $byPlayer[$bowlerId]['counting_balls'] += $stats['counting_balls'];
                 $byPlayer[$bowlerId]['runs'] += $stats['runs'];
                 $byPlayer[$bowlerId]['wickets'] += $stats['wickets'];
@@ -360,7 +366,7 @@ class StatsService
 
         $rows = [];
 
-        foreach ($byPlayer as $stats) {
+        foreach ($byPlayer as $bowlerId => $stats) {
             $economy = $stats['overs_decimal'] > 0
                 ? round($stats['runs'] / $stats['overs_decimal'], 1)
                 : 0.0;
@@ -368,6 +374,7 @@ class StatsService
             $rows[] = [
                 'player' => $stats['player'],
                 'team_id' => $stats['team_id'],
+                'innings' => $stats['innings'],
                 'overs' => $this->formatOvers($stats['counting_balls'], $defaultBallsPerOver),
                 'runs' => $stats['runs'],
                 'wickets' => $stats['wickets'],

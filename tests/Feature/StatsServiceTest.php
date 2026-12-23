@@ -388,3 +388,113 @@ test('legacy fixtures with a null away team do not break standings or leaderboar
         ->and($stats->battingLeaderboard($season))->toHaveCount(1)
         ->and($stats->battingLeaderboard($season)[0]['runs'])->toBe(7);
 });
+
+test('bowling leaderboard inns counts innings the player bowled in', function () {
+    [
+        'team' => $team,
+        'season' => $season,
+        'fixtureOne' => $fixtureOne,
+        'fixtureTwo' => $fixtureTwo,
+    ] = createSeasonWithFixtures();
+
+    $bowler = Player::factory()->for($team)->create(['name' => 'Alex Bowler']);
+    $away = Team::factory()->create();
+
+    $fixtureOne->update([
+        'first_innings_team_id' => $away->id,
+        'home_team_id' => $team->id,
+        'away_team_id' => $away->id,
+    ]);
+
+    $awayInningsOne = Innings::factory()->for($fixtureOne)->create([
+        'batting_team_id' => $away->id,
+        'sequence' => 1,
+    ]);
+
+    statsScoringService()->record($awayInningsOne, [
+        'striker_id' => null,
+        'bowler_id' => $bowler->id,
+        'runs' => 6,
+    ]);
+
+    $fixtureTwo->update([
+        'first_innings_team_id' => $away->id,
+        'home_team_id' => $team->id,
+        'away_team_id' => $away->id,
+    ]);
+
+    $awayInningsTwo = Innings::factory()->for($fixtureTwo)->create([
+        'batting_team_id' => $away->id,
+        'sequence' => 1,
+    ]);
+    $homeInningsTwo = Innings::factory()->for($fixtureTwo)->create([
+        'batting_team_id' => $team->id,
+        'sequence' => 2,
+    ]);
+
+    statsScoringService()->record($awayInningsTwo, [
+        'striker_id' => null,
+        'bowler_id' => $bowler->id,
+        'runs' => 4,
+    ]);
+    statsScoringService()->record($homeInningsTwo, [
+        'striker_id' => $bowler->id,
+        'runs' => 8,
+    ]);
+
+    $bowling = collect(statsTestService()->bowlingLeaderboard($season))->keyBy('player');
+
+    expect($bowling['Alex Bowler']['innings'])->toBe(2)
+        ->and($bowling['Alex Bowler']['runs'])->toBe(10);
+});
+
+test('bowling leaderboard runs match scorecard bowling figures', function () {
+    $home = Team::factory()->create();
+    $away = Team::factory()->create();
+    $season = Season::factory()->for($home)->create();
+    $batter = Player::factory()->for($home)->create(['name' => 'Home Batter']);
+    $bowler = Player::factory()->for($away)->create(['name' => 'Away Bowler']);
+
+    $fixture = Fixture::factory()->for($season)->create([
+        'home_team_id' => $home->id,
+        'away_team_id' => $away->id,
+        'first_innings_team_id' => $home->id,
+        'overs' => 12,
+        'balls_per_over' => 6,
+    ]);
+
+    $innings = Innings::factory()->for($fixture)->create([
+        'batting_team_id' => $home->id,
+        'sequence' => 1,
+    ]);
+
+    $scoring = statsScoringService();
+    $scoring->record($innings, [
+        'striker_id' => $batter->id,
+        'bowler_id' => $bowler->id,
+        'runs' => 4,
+    ]);
+    $scoring->record($innings, [
+        'striker_id' => $batter->id,
+        'bowler_id' => $bowler->id,
+        'runs' => 1,
+        'extra_type' => 'wide',
+    ]);
+    $scoring->record($innings, [
+        'striker_id' => $batter->id,
+        'bowler_id' => $bowler->id,
+        'runs' => -5,
+        'is_out' => true,
+    ]);
+
+    $stats = statsTestService();
+    $card = $stats->bowlingCard($innings);
+    $leaderboard = $stats->bowlingLeaderboard($season);
+
+    expect($card)->toHaveCount(1)
+        ->and($leaderboard)->toHaveCount(1)
+        ->and($leaderboard[0]['player'])->toBe('Away Bowler')
+        ->and($leaderboard[0]['runs'])->toBe($card[0]['runs'])
+        ->and($leaderboard[0]['runs'])->toBe(0)
+        ->and($leaderboard[0]['innings'])->toBe(1);
+});

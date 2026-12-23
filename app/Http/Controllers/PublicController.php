@@ -42,6 +42,8 @@ class PublicController extends Controller
                 'player' => $row['player'],
                 'wickets' => $row['wickets'],
                 'overs' => $row['overs'],
+                'runs' => $row['runs'],
+                'innings' => $row['innings'],
                 'economy' => $row['economy'],
             ])
             ->values()

@@ -39,6 +39,8 @@ type BowlingRow = {
     player: string;
     wickets: number;
     overs: string;
+    runs: number;
+    innings: number;
     economy: number;
     guest?: boolean;
 };
@@ -267,6 +269,8 @@ export default function PublicHome({
                                         <th>Player</th>
                                         <th className="num">W</th>
                                         <th className="num">Ov</th>
+                                        <th className="num">R</th>
+                                        <th className="num">Inns</th>
                                         <th className="num">Econ</th>
                                     </tr>
                                 </thead>
@@ -303,6 +307,14 @@ export default function PublicHome({
                                                 </td>
                                                 <td className="num num-muted">
                                                     {row.overs}
+                                                </td>
+                                                <td
+                                                    className={`num${row.runs < 0 ? ' is-neg' : ''}`}
+                                                >
+                                                    {formatSigned(row.runs)}
+                                                </td>
+                                                <td className="num num-muted">
+                                                    {row.innings}
                                                 </td>
                                                 <td className="num">
                                                     {formatSigned(
